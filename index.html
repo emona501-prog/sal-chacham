@@ -11,9 +11,9 @@
 <title>סל חכם</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="icon" id="favicon" href="data:,">
-<link rel="apple-touch-icon" id="appleicon" href="data:,">
-<link rel="manifest" id="manifest" href="data:application/json,{}">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%}
@@ -1571,24 +1571,10 @@ function renderAll(){
   renderCart();
 }
 
-/* ---------- אייקון ---------- */
-function makeIcon(size){
-  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), s = size / 100;
-  const g = x.createLinearGradient(0, 0, size, size); g.addColorStop(0, '#2e7d5b'); g.addColorStop(1, '#46a77b');
-  x.fillStyle = g; x.beginPath(); x.roundRect ? x.roundRect(0, 0, size, size, 22*s) : x.rect(0, 0, size, size); x.fill();
-  x.strokeStyle = '#fff'; x.lineWidth = 6*s; x.lineCap = 'round'; x.lineJoin = 'round';
-  x.beginPath(); x.moveTo(16*s, 24*s); x.lineTo(27*s, 24*s); x.lineTo(36*s, 64*s); x.lineTo(76*s, 64*s); x.lineTo(84*s, 36*s); x.lineTo(31*s, 36*s); x.stroke();
-  x.fillStyle = '#fff'; x.beginPath(); x.arc(41*s, 77*s, 6*s, 0, 7); x.arc(71*s, 77*s, 6*s, 0, 7); x.fill();
-  x.strokeStyle = '#ffd166'; x.lineWidth = 6*s; x.beginPath(); x.moveTo(46*s, 49*s); x.lineTo(54*s, 56*s); x.lineTo(68*s, 42*s); x.stroke();
-  return c.toDataURL('image/png');
+/* ---------- התקנה כאפליקציה ---------- */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-try {
-  const i192 = makeIcon(192), i512 = makeIcon(512);
-  $('#favicon').href = i192; $('#appleicon').href = makeIcon(180);
-  const man = {name:'סל חכם', short_name:'סל חכם', lang:'he', dir:'rtl', start_url: appBase(), display:'standalone', background_color:'#f2f5f3', theme_color:'#2e7d5b',
-    icons:[{src:i192, sizes:'192x192', type:'image/png'}, {src:i512, sizes:'512x512', type:'image/png'}]};
-  $('#manifest').href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type:'application/manifest+json'}));
-} catch(_) {}
 
 /* ---------- הפעלה ---------- */
 (async function init(){

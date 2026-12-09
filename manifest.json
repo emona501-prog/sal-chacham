@@ -1,0 +1,19 @@
+{
+  "name": "סל חכם",
+  "short_name": "סל חכם",
+  "description": "רשימת קניות חכמה – חי אפליקציות",
+  "lang": "he",
+  "dir": "rtl",
+  "id": "/sal-chacham/",
+  "start_url": "/sal-chacham/",
+  "scope": "/sal-chacham/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5f3",
+  "theme_color": "#2e7d5b",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
