@@ -241,11 +241,12 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.1';
+const VERSION = '1.2';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'שליחת חלק מהרשימה למישהו אחר – הפריטים עוברים אליו ויוצאים מהרשימה שלך (או נשארים עם שמו, לבחירתך)',
   'מצב פנקס – רשימה כמו בפנקס אמיתי, ומסמנים מה קניתם בקשקוש עם האצבע',
   'ניקוי רשימה בלחיצה',
   'מחלקות חדשות: קירור, בשר עוף ודגים טרי, קפואים בשריים, קפואים פרווה וחלבי',
@@ -1176,7 +1177,8 @@ function openShare(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><b style="font-size:14px">אילו פריטים?</b>
       <span><button class="link-btn" id="shAll">הכול</button> <button class="link-btn" id="shNone">כלום</button></span></div>
     <div class="selist">${sorted.map(i => `<label><input type="checkbox" value="${i.id}" checked><span class="dot" style="background:${CATMAP[i.cat].color}"></span>${esc(i.name)} <small style="color:#7a8a82">${esc(qtyLabel(i))}</small>${i.who ? `<small style="color:#c27c0e"> · אצל ${esc(i.who)}</small>` : ''}</label>`).join('')}</div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:#41524a"><input type="checkbox" id="shMark" checked style="width:20px;height:20px;accent-color:#2e7d5b">לסמן אצלי שהפריטים אצל מי שקיבל</label>
+    <label class="f">מה לעשות אצלי עם מה ששלחתי?</label>
+    <div class="seg" id="shMode"><button data-m="move" class="on">להוציא מהרשימה שלי</button><button data-m="keep">להשאיר עם שם המקבל</button></div>
     <div class="btns" style="flex-direction:column">
       <button class="btn p" id="shLink">וואטסאפ עם קישור לאפליקציה</button>
       <button class="btn y" id="shImg">תמונה של פנקס</button>
@@ -1184,11 +1186,20 @@ function openShare(){
     const sel = () => [...sh.querySelectorAll('.selist input:checked')].map(x => S.list.find(i => i.id === x.value)).filter(Boolean);
     sh.querySelector('#shAll').onclick = () => sh.querySelectorAll('.selist input').forEach(x => x.checked = true);
     sh.querySelector('#shNone').onclick = () => sh.querySelectorAll('.selist input').forEach(x => x.checked = false);
+    let mode = 'move';
+    sh.querySelector('#shMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.m; sh.querySelectorAll('#shMode button').forEach(x => x.classList.toggle('on', x === b)); };
     const prep = () => {
       const items = sel(); if (!items.length){ toast('לא נבחרו פריטים'); return null; }
       const to = norm(sh.querySelector('#shTo').value);
-      if (to && sh.querySelector('#shMark').checked){ items.forEach(i => i.who = to); save(); }
-      return {items, to};
+      const copy = items.map(i => ({...i}));
+      const undo = snapList();
+      if (mode === 'move'){
+        const ids = new Set(items.map(i => i.id));
+        S.list = S.list.filter(i => !ids.has(i.id));
+        save();
+        setTimeout(() => toast(`${items.length} פריטים הועברו${to ? ' ל' + to : ''} והוסרו מהרשימה שלך`, 'ביטול', undo), 600);
+      } else if (to){ items.forEach(i => i.who = to); save(); }
+      return {items: copy, to};
     };
     sh.querySelector('#shLink').onclick = () => {
       const p = prep(); if (!p) return;
