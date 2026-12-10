@@ -1194,7 +1194,12 @@ const RECEIPT_PROMPT = `התמונות הן קטעים רצופים של קבל�
 - כשנקנו כמה יחידות או משקל, מתחת לשם יש שורת כמות: "סה"כ  כמות x יחידה/ק"ג  מחיר ליחידה" (למשל "25.80 3 x יחידה 8.60" או "64.00 0.745 x ק"ג 85.90"). היא שייכת למוצר שמעליה.
 - שורות מבצע ("ב-7.90 מעל 3 ק"ג", "הנחת זיכוי אריזה") עם מספר שלילי – הנחה של המוצר שמעליהן, ולא מוצר נפרד. שורת "0.003 x ק"ג" לפני הנחת אריזה איננה מוצר.
 - "פיקדון" – שורה נפרדת בשם "פיקדון".
+- שורת כמות שייכת רק למוצר שמיד מעליה. מוצר שאין מתחתיו שורת כמות – כמות 1, גם אם מוצר דומה לידו נקנה כמה פעמים.
+- קרא כל שורה, גם הראשונה שמתחת לכותרת "שם פריט / קוד פריט / לתשלום", גם שורות קצרות כמו ירקות עם קוד של 3 ספרות, וגם מוצר שמופיע פעמיים (כל הופעה = שורה).
+- "הנחת זיכוי אריזה" היא הנחה נוספת של המוצר שמעליה – הוסף אותה ל-discount שלו.
+- price הוא הסכום של כל השורה (בעמודת "לתשלום"), לא המחיר ליחידה. למשל "1.00 10 x יחידה 0.10" → qty 10, unitPrice 0.10, price 1.00.
 - התעלם מכותרת (כתובת, טלפון, איחוד עוסקים) ומהסוף (מזומן, עודף, עיגול, אשראי).
+- בסוף בדוק: סכום כל (price + discount) צריך להיות שווה בדיוק ל-total. אם לא – חפש שורה שדילגת עליה, שורה כפולה או כמות ששייכת למוצר אחר, ותקן לפני שאתה מחזיר.
 - total = הסכום שליד "לתשלום". savings = "חסכת" אם יש. date מהקבלה.
 החזר JSON בלבד:
 {"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"savings":number|null,"items":[{"part":number,"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number,"dept":string}]}
@@ -1270,7 +1275,9 @@ function fixYear(ds){
 function normalizeReceipt(r){
   r.date = fixYear(r.date);
   r.items = (r.items || []).filter(i => i && (i.name || i.barcode)).map(i => {
-    const disc = +i.discount || 0, gross = +i.price || 0;
+    const disc = +i.discount || 0;
+    let gross = +i.price || 0;
+    if (!i.weighted && (+i.qty || 1) > 1 && i.unitPrice != null && Math.abs(gross - +i.unitPrice) < 0.005) gross = Math.round(+i.unitPrice * +i.qty * 100) / 100;
     const net = i.net != null ? +i.net : Math.round((gross + disc) * 100) / 100;
     let name = norm(i.name || '');
     const bc = i.barcode ? String(i.barcode).replace(/\D/g,'') || null : null;
@@ -1358,7 +1365,7 @@ function reviewReceipt(r, done, fromFinish){
       const tv = parseFloat(sh.querySelector('#rTotal').value);
       const box = sh.querySelector('#rCheck');
       if (isNaN(tv)){ box.className = 'rcheck mid'; box.innerHTML = `סכום השורות: <b>${money(sum)}</b> · לא זוהה סכום לתשלום <button class="link-btn" id="rUse">להשתמש בו</button>`; }
-      else if (Math.abs(sum - tv) < 0.6){ box.className = 'rcheck ok'; box.innerHTML = `הקבלה נקראה במלואה: סכום השורות ${money(sum)} = לתשלום ${money(tv)}`; }
+      else if (Math.abs(sum - tv) < 0.05){ box.className = 'rcheck ok'; box.innerHTML = `הקבלה נקראה במלואה: סכום השורות ${money(sum)} = לתשלום ${money(tv)}`; }
       else { box.className = 'rcheck mid'; box.innerHTML = `סכום השורות <b>${money(sum)}</b> · לתשלום <b>${money(tv)}</b> – הפרש ${money(Math.abs(sum - tv))}. כדאי לבדוק אם חסרה שורה או שהסכום נקרא לא נכון. <button class="link-btn" id="rUse">סכום השורות</button>`; }
       const u = box.querySelector('#rUse'); if (u) u.onclick = () => { sh.querySelector('#rTotal').value = sum; check(); };
     };
