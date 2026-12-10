@@ -277,6 +277,8 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 .memo-card .mm{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #f0d9ae;font-size:15.5px}
 .memo-card .mm:last-of-type{border-bottom:0}
 .memo-card .mm span{flex:1}.memo-card .mm small{color:#9a7a3a}
+#updBar{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:10px;right:10px;z-index:60;background:#1f5c42;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:14.5px;max-width:620px;margin:0 auto}
+#updBar span{flex:1}#updBar button{border:0;background:#ffd166;color:#3a2c00;border-radius:10px;padding:8px 12px;font:inherit;font-weight:800}
 .whatsnew li{margin:6px 0;line-height:1.55}
 </style>
 </head>
@@ -346,11 +348,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.5';
+const VERSION = '2.6';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'עדכון אוטומטי – מעכשיו כל גרסה חדשה מגיעה לבד',
   'מזכר "לא לשכוח" – מוצר שעומד להיגמר נשמר בצד, וכשמתחילים רשימה הוא קופץ ומזכיר',
   'חודש החשבון לפי תאריך שאתם בוחרים (למשל מה-1 עד ה-1) או לפי חודש עברי',
   'חץ חזרה בכל מסך ובכל חלון, וכפתור "אחורה" של הטלפון חוזר לדף הקודם',
@@ -2926,8 +2929,43 @@ function renderAll(){
 
 /* ---------- התקנה כאפליקציה ---------- */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => { try { r.update(); } catch(_){} }).catch(() => {}));
 }
+
+/* ---------- עדכון אוטומטי ----------
+   בכל פתיחה וכל חזרה לאפליקציה (לכל היותר פעם ב-20 דקות) בודקים אם יש גרסה חדשה.
+   אם המשתמש לא באמצע פעולה – מתעדכנים מיד; אחרת מופיע פס "עדכון זמין". */
+let updLast = 0, updReady = null;
+const verNum = v => String(v || '0').split('.').map(Number).reduce((a, x) => a * 1000 + (x || 0), 0);
+function busyNow(){ return !!($('#ov') || $('#cam') || vS || norm($('#inp').value)); }
+function applyUpdate(v){
+  try { save(); clearTimeout(idbT); saveIDB(); } catch(_){}
+  toast('מתעדכן לגרסה ' + v + '...');
+  setTimeout(() => location.reload(), 900);
+}
+function showUpdateBar(v){
+  if ($('#updBar')) return;
+  const b = document.createElement('div'); b.id = 'updBar';
+  b.innerHTML = `<span>גרסה חדשה של סל חכם (${esc(v)}) מוכנה</span><button>לעדכן עכשיו</button>`;
+  b.querySelector('button').onclick = () => applyUpdate(v);
+  document.body.appendChild(b);
+}
+async function checkUpdate(force){
+  if (!/^https?:$/.test(location.protocol) || !navigator.onLine) return;
+  if (!force && Date.now() - updLast < 20 * 60e3) return;
+  updLast = Date.now();
+  try {
+    const r = await fetch('./index.html?v=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) return;
+    const m = (await r.text()).match(/const VERSION = '([\d.]+)'/);
+    if (!m || verNum(m[1]) <= verNum(VERSION)) return;
+    updReady = m[1];
+    try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch(_){}
+    if (busyNow()) showUpdateBar(m[1]); else applyUpdate(m[1]);
+  } catch(_){}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(updReady); }, 15000);
 
 /* ---------- הפעלה ---------- */
 (async function init(){
@@ -2949,6 +2987,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     if (hadData) modal(`<h3>מה חדש בסל חכם ${VERSION}</h3><ul class="whatsnew">${WHATSNEW.map(w => `<li>${w}</li>`).join('')}</ul><div class="btns"><button class="btn p" data-close>מעולה</button></div>`);
   }
   checkIncoming();
+  setTimeout(() => checkUpdate(true), 2500);
   if ((S.memo || []).length && !$('#ov') && !location.hash) setTimeout(() => { if (!$('#ov')) memoPopup(); }, 900);
 })();
 </script>
