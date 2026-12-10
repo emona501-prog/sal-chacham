@@ -1262,6 +1262,8 @@ async function scanReceipt(done, fromFinish){
     else {
       const texts = await tesseractTexts(shots, p => { const b = $('#scBar'); if (b) b.style.width = Math.round(5 + p * 90) + '%'; });
       r = mergeSegments(texts.map(t => parseReceiptText(t, S.bc)));
+      r.raw = texts.join('\n-----\n');
+      if (r.total) r.items = r.items.filter(i => Math.abs(i.price || 0) <= r.total * 0.6 || r.items.length < 3);
     }
     reviewReceipt(normalizeReceipt(r), done, fromFinish);
   } catch(e) {
@@ -1282,7 +1284,7 @@ function reviewReceipt(r, done, fromFinish){
       ${it.discount ? `<div class="dsc">כולל הנחה ${money(it.discount)}</div>` : ''}</div>`).join('');
   modal(`<h3>בדיקת הקבלה</h3>
     <div id="rCheck" class="rcheck"></div>
-    ${!r.aiRead ? `<div class="tip" style="margin-bottom:6px">הזיהוי במכשיר קורא טוב מחירים וברקודים, ושמות לפעמים משתבשים. שם שתתקנו כאן – המערכת תזכור לפי הברקוד לפעם הבאה.</div>` : ''}
+    ${!r.aiRead ? `<div class="tip" style="margin-bottom:6px">זה זיהוי בסיסי בתוך הטלפון – בקבלות הוא מפספס הרבה. לקריאה מדויקת מכניסים <b>מפתח Gemini</b> בהגדרות. <button class="link-btn" id="rRaw">הטקסט שזוהה</button></div>` : ''}
     <label class="f">חנות</label><input class="in" id="rStore" list="storesDL2" value="${esc(r.store || '')}">
     <datalist id="storesDL2">${S.stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div style="display:flex;gap:8px"><div style="flex:1"><label class="f">תאריך</label><input class="in" id="rDate" type="date" value="${esc(r.date || ymd(new Date()))}"></div>
@@ -1307,6 +1309,10 @@ function reviewReceipt(r, done, fromFinish){
       const u = box.querySelector('#rUse'); if (u) u.onclick = () => { sh.querySelector('#rTotal').value = sum; check(); };
     };
     check();
+    const rb = sh.querySelector('#rRaw');
+    if (rb) rb.onclick = async () => {
+      try { await navigator.clipboard.writeText(r.raw || ''); toast('הטקסט הועתק – אפשר להדביק אותו לClaude'); } catch(_) { toast('לא הצלחתי להעתיק'); }
+    };
     sh.addEventListener('change', e => { if (e.target.matches('input')) check(); });
     sh.addEventListener('click', e => {
       const d = e.target.closest('[data-del]');
