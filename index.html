@@ -230,6 +230,23 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 .ptag{font-size:11px;font-weight:700;border-radius:7px;padding:2px 7px;white-space:nowrap}
 .ptag.must{background:#fdecea;color:#c0392b}.ptag.l3{background:#fdecea;color:#c0392b}.ptag.l2{background:#fff1e3;color:#b8620f}.ptag.l1{background:#fff8dc;color:#8a6d00}
 .pthumb{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;background:#f3f6f4;border:1px solid #e2e9e5}
+.ppl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pchip{display:inline-flex;align-items:center;gap:4px;color:#fff;border-radius:999px;padding:4px 6px 4px 10px;font-weight:700;font-size:14px}
+.pchip input{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:4px 6px;width:86px;font:inherit;font-size:14px}
+.pchip input::placeholder{color:rgba(255,255,255,.8)}
+.pchip button{border:0;background:none;color:#fff;font-size:13px;padding:0 4px}
+.sitems{max-height:34vh;overflow:auto;border:1px solid #e2e9e5;border-radius:12px}
+.sitem{display:flex;width:100%;align-items:center;gap:8px;border:0;border-bottom:1px solid #f0f3f1;background:#fff;padding:9px 10px;font:inherit;font-size:15px;text-align:start;color:#1d2b24}
+.sitem .t{flex:1}.sitem small{color:#7a8a82}
+.sitem .who{color:#fff;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.pieces{display:flex;flex-direction:column;gap:2px}
+.tear{filter:drop-shadow(0 3px 5px rgba(0,0,0,.18));animation:tearIn .5s both}
+.tear:nth-child(even){transform:rotate(.6deg)}.tear:nth-child(odd){transform:rotate(-.5deg)}
+@keyframes tearIn{from{opacity:0;transform:translateY(-14px) rotate(0)}}
+.paper{background:#fffdf4;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,#d6e4f4 33px,#d6e4f4 34px);padding:18px 16px 20px;font-family:'Amatic SC','Rubik',cursive;font-weight:700}
+.paper .ph{font-size:30px;line-height:34px}.paper .ph small{font-size:18px;color:#7a8a82}
+.paper .pl{font-size:25px;line-height:34px;color:#23355c}.paper .pl span{color:#3d5a99;font-size:21px}
+.paper .pact{display:flex;gap:6px;margin-top:8px;font-family:'Rubik',sans-serif}
 .whatsnew li{margin:6px 0;line-height:1.55}
 </style>
 </head>
@@ -296,11 +313,14 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.0';
+const VERSION = '2.1';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'חלוקת הרשימה לכמה אנשים – כל אחד מקבל את החלק שלו, כמו דף שנקרע מהפנקס',
+  'חלוקה אוטומטית לפי מחלקות – כל אחד הולך לאזור אחר בסופר',
+  'שיתוף האפליקציה עם חברים ומשפחה',
   'ניתוח חכם: השוואה בין חודשים עם הסבר למה הוצאת יותר או פחות',
   'קניות לחגים מזוהות לבד ומסומנות בכתום בגרפים',
   'טיפים לחיסכון לפי הקניות והמחירים שלך',
@@ -1807,6 +1827,91 @@ function listText(items, title){
   return txt;
 }
 $('#shareBtn').addEventListener('click', openShare);
+async function shareApp(){
+  const url = APP_URL;
+  const txt = `"סל חכם" – רשימת קניות חכמה: מוסיפים בקול, הרשימה מתמיינת לבד לפי מחלקות, סריקת קבלות והשוואת מחירים.\nלהתקנה: נכנסים לקישור ← בתפריט של הדפדפן "התקנת אפליקציה" / "הוספה למסך הבית".\n${url}`;
+  try { if (navigator.share){ await navigator.share({title: 'סל חכם', text: txt}); return; } } catch(e) { if (e.name === 'AbortError') return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+/* ---------- חלוקת הרשימה לכמה אנשים – כמו דף שנקרע ---------- */
+const PCOL = ['#2e7d5b','#d9822b','#3d6fd9','#b1418f','#2a9fb0','#8a6d00'];
+function tornClip(seed, top, bottom){
+  const r = rng(seed), pts = [];
+  if (top) for (let i = 0; i <= 40; i++) pts.push(`${(i * 2.5).toFixed(1)}% ${(2 + r() * 9).toFixed(1)}px`); else pts.push('0% 0px', '100% 0px');
+  if (bottom) for (let i = 40; i >= 0; i--) pts.push(`${(i * 2.5).toFixed(1)}% calc(100% - ${(2 + r() * 9).toFixed(1)}px)`); else pts.push('100% 100%', '0% 100%');
+  return `polygon(${pts.join(',')})`;
+}
+function openSplit(){
+  const open = S.list.filter(i => i.st === 'open');
+  if (!open.length){ toast('הרשימה ריקה'); return; }
+  const me = 'אני';
+  let people = [me].concat((S.people || []).slice(0, 1));
+  if (people.length < 2) people.push('');
+  const asg = {}; open.forEach(i => asg[i.id] = 0);
+  const sorted = CATS.flatMap(c => open.filter(i => i.cat === c.id));
+  const draw = (sh, keepPeople) => {
+    const names = people.map((p, i) => p || (i ? 'אדם ' + (i + 1) : me));
+    if (!keepPeople) sh.querySelector('#spPeople').innerHTML = people.map((p, i) => i === 0 ? `<span class="pchip" style="background:${PCOL[0]}">אני</span>` :
+      `<span class="pchip" style="background:${PCOL[i % PCOL.length]}"><input data-pi="${i}" value="${esc(p)}" placeholder="שם"><button data-prm="${i}">✕</button></span>`).join('') +
+      (people.length < 6 ? `<button class="link-btn" id="spAddP">+ עוד אדם</button>` : '');
+    sh.querySelector('#spItems').innerHTML = sorted.map(i => `<button class="sitem" data-si="${i.id}"><span class="dot" style="background:${CATMAP[i.cat].color}"></span><span class="t">${esc(i.name)} <small>${esc(qtyLabel(i))}</small></span><span class="who" style="background:${PCOL[asg[i.id] % PCOL.length]}">${esc(names[asg[i.id]])}</span></button>`).join('');
+    sh.querySelector('#spPieces').innerHTML = names.map((n, pi) => {
+      const its = sorted.filter(i => asg[i.id] === pi);
+      if (!its.length) return '';
+      return `<div class="tear" style="animation-delay:${pi * 0.12}s"><div class="paper" style="clip-path:${tornClip(n + pi, pi > 0, true)}">
+        <div class="ph" style="color:${PCOL[pi % PCOL.length]}">${esc(pi === 0 ? 'החלק שלי' : n)} <small>(${its.length})</small></div>
+        ${its.map(i => `<div class="pl">${esc(i.name)}${qtyLabel(i) ? ` <span>${esc(qtyLabel(i))}</span>` : ''}</div>`).join('')}
+        ${pi > 0 ? `<div class="pact"><button class="mbtn" data-send="${pi}" data-how="link">שליחה בוואטסאפ</button><button class="mbtn" data-send="${pi}" data-how="img">תמונה</button></div>` : ''}</div></div>`;
+    }).join('');
+  };
+  modal(`<h3>חלוקת הרשימה</h3>
+    <p style="font-size:14px;margin-top:0">1. מוסיפים את מי שקונה איתך. 2. נוגעים בכל מוצר כדי להעביר אותו לאדם הבא. 3. שולחים לכל אחד את החלק שלו.</p>
+    <div id="spPeople" class="ppl"></div>
+    <div style="display:flex;gap:6px;margin:10px 0 4px"><button class="link-btn" id="spAuto">חלוקה אוטומטית לפי מחלקות</button><button class="link-btn" id="spReset">הכול אצלי</button></div>
+    <div id="spItems" class="sitems"></div>
+    <div class="sec-t" style="margin:14px 0 6px">הרשימה אחרי החלוקה</div>
+    <div id="spPieces" class="pieces"></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:#41524a"><input type="checkbox" id="spMove" checked style="width:20px;height:20px;accent-color:#2e7d5b">אחרי שליחה – להוציא את החלק שנשלח מהרשימה שלי</label>
+    <div class="btns"><button class="btn" data-close>סגירה</button></div>`, sh => {
+    draw(sh);
+    sh.addEventListener('input', e => { const i = e.target.dataset.pi; if (i != null){ people[+i] = e.target.value; draw(sh, true); } });
+    sh.addEventListener('click', async e => {
+      const t = e.target;
+      if (t.closest('#spAddP')){ people.push(''); draw(sh); const ins = sh.querySelectorAll('#spPeople input'); ins[ins.length - 1].focus(); return; }
+      const rm = t.closest('[data-prm]');
+      if (rm){ const k = +rm.dataset.prm; people.splice(k, 1); for (const id in asg){ if (asg[id] === k) asg[id] = 0; else if (asg[id] > k) asg[id]--; } draw(sh); return; }
+      const it = t.closest('[data-si]');
+      if (it){ asg[it.dataset.si] = (asg[it.dataset.si] + 1) % people.length; draw(sh); return; }
+      if (t.closest('#spReset')){ for (const id in asg) asg[id] = 0; draw(sh); return; }
+      if (t.closest('#spAuto')){
+        // מחלקות שלמות לכל אדם, כך שכל אחד הולך לאזור אחר בסופר
+        const cats = CATS.map(c => ({id: c.id, n: sorted.filter(i => i.cat === c.id).length})).filter(c => c.n).sort((a, b) => b.n - a.n);
+        const load = people.map(() => 0);
+        for (const c of cats){ const k = load.indexOf(Math.min(...load)); load[k] += c.n; sorted.filter(i => i.cat === c.id).forEach(i => asg[i.id] = k); }
+        draw(sh); return;
+      }
+      const sd = t.closest('[data-send]');
+      if (sd){
+        const pi = +sd.dataset.send, name = norm(people[pi]) || 'אדם ' + (pi + 1);
+        const items = sorted.filter(i => asg[i.id] === pi).map(i => ({...i}));
+        if (!items.length) return;
+        if (norm(people[pi])){ S.people = [norm(people[pi])].concat((S.people || []).filter(x => x !== norm(people[pi]))).slice(0, 8); }
+        if (sd.dataset.how === 'img'){ toast('מכין תמונה...'); try { await shareNotebookImage(items, name, {torn: true, tornTop: true, title: 'החלק של ' + name}); } catch(_) { toast('לא הצלחתי ליצור תמונה'); } }
+        else {
+          const data = {f: S.settings.myName || '', n: name, i: items.map(i => [i.name, i.qty, i.unit || '', i.cat])};
+          const url = appBase() + '#list=' + b64enc(JSON.stringify(data));
+          const txt = listText(items, `החלק של ${name} ברשימת הקניות (${items.length} פריטים)`) + `\nלפתיחה באפליקציה "סל חכם":\n${url}`;
+          window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+        }
+        const undo = snapList();
+        if (sh.querySelector('#spMove').checked){ const ids = new Set(items.map(i => i.id)); S.list = S.list.filter(i => !ids.has(i.id)); sorted.splice(0, sorted.length, ...sorted.filter(i => !ids.has(i.id))); }
+        else S.list.forEach(i => { if (items.some(x => x.id === i.id)) i.who = name; });
+        save(); renderAll(); draw(sh);
+        toast(`החלק של ${name} נשלח`, 'ביטול', undo);
+      }
+    });
+  });
+}
 function openShare(){
   const open = S.list.filter(i => i.st === 'open');
   if (!open.length){ toast('הרשימה ריקה'); return; }
@@ -1821,7 +1926,11 @@ function openShare(){
     <div class="btns" style="flex-direction:column">
       <button class="btn p" id="shLink">וואטסאפ עם קישור לאפליקציה</button>
       <button class="btn y" id="shImg">תמונה של פנקס</button>
-      <button class="btn" id="shTxt">טקסט בלבד</button></div>`, sh => {
+      <button class="btn" id="shTxt">טקסט בלבד</button>
+      <button class="btn" id="shSplit" style="background:#fff3dc;color:#7a4b00">חלוקת הרשימה לכמה אנשים</button>
+      <button class="btn" id="shApp" style="background:#eef3fb;color:#24406b">שיתוף האפליקציה עצמה</button></div>`, sh => {
+    sh.querySelector('#shSplit').onclick = () => { closeModal(); openSplit(); };
+    sh.querySelector('#shApp').onclick = () => { closeModal(); shareApp(); };
     const sel = () => [...sh.querySelectorAll('.selist input:checked')].map(x => S.list.find(i => i.id === x.value)).filter(Boolean);
     sh.querySelector('#shAll').onclick = () => sh.querySelectorAll('.selist input').forEach(x => x.checked = true);
     sh.querySelector('#shNone').onclick = () => sh.querySelectorAll('.selist input').forEach(x => x.checked = false);
@@ -1862,22 +1971,40 @@ function openShare(){
     };
   });
 }
-async function shareNotebookImage(items, to){
+function tornPath(x, X0, Y0, X1, Y1, seed, top, bottom){
+  const r = rng(seed), step = 22;
+  x.beginPath();
+  x.moveTo(X0, Y0 + (top ? 14 : 0));
+  if (top) for (let px = X0; px <= X1; px += step) x.lineTo(px, Y0 + 4 + r() * 22); else x.lineTo(X1, Y0);
+  x.lineTo(X1, Y1 - (bottom ? 14 : 0));
+  if (bottom) for (let px = X1; px >= X0; px -= step) x.lineTo(px, Y1 - 4 - r() * 22); else x.lineTo(X0, Y1);
+  x.closePath();
+}
+async function notebookCanvas(items, to, opts){
+  opts = opts || {};
   try { await document.fonts.load('700 60px "Amatic SC"'); } catch(_) {}
-  const W = 1080, LH = 78, M = 130;
+  const W = 1080, LH = 78, M = 130, P = opts.torn ? 40 : 0;
   const groups = CATS.map(c => [c, items.filter(i => i.cat === c.id)]).filter(g => g[1].length);
   const lines = groups.reduce((s, g) => s + g[1].length + 1, 0);
-  const H = 300 + lines * LH + 160;
+  const H = 300 + lines * LH + 160 + P * 2;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
-  x.fillStyle = '#fffdf4'; x.fillRect(0, 0, W, H);
+  if (opts.torn){
+    // רקע + דף קרוע עם צל
+    x.fillStyle = '#e9efeb'; x.fillRect(0, 0, W, H);
+    x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 24; x.shadowOffsetY = 8;
+    tornPath(x, P, P, W - P, H - P, (to || '') + items.length, opts.tornTop !== false, true);
+    x.fillStyle = '#fffdf4'; x.fill(); x.restore();
+    tornPath(x, P, P, W - P, H - P, (to || '') + items.length, opts.tornTop !== false, true); x.clip();
+    x.translate(0, P);
+  } else { x.fillStyle = '#fffdf4'; x.fillRect(0, 0, W, H); }
   x.strokeStyle = '#c9dcf2'; x.lineWidth = 2;
   for (let y = 230; y < H - 60; y += LH){ x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
   x.strokeStyle = '#ef9a9a'; x.lineWidth = 3; x.beginPath(); x.moveTo(W - M + 20, 0); x.lineTo(W - M + 20, H); x.stroke();
   x.fillStyle = '#e6e2d6'; for (let y = 60; y < H; y += 120){ x.beginPath(); x.arc(W - 40, y, 14, 0, 7); x.fill(); }
   x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
   const hand = s => `700 ${s}px "Amatic SC", "Rubik", sans-serif`;
-  x.fillStyle = '#1d3fa0'; x.font = hand(96); x.fillText('רשימת קניות', W - M, 120);
+  x.fillStyle = '#1d3fa0'; x.font = hand(96); x.fillText(opts.title || 'רשימת קניות', W - M, 120);
   x.font = '500 30px Rubik, sans-serif'; x.fillStyle = '#5b6b63';
   x.fillText([hebDate(new Date()), to ? 'בשביל ' + to : ''].filter(Boolean).join(' · '), W - M, 175);
   let y = 230 + LH - 18;
@@ -1893,7 +2020,11 @@ async function shareNotebookImage(items, to){
       y += LH;
     }
   }
-  x.font = '500 26px Rubik, sans-serif'; x.fillStyle = '#8a9a92'; x.textAlign = 'center'; x.fillText('סל חכם · חי אפליקציות', W / 2, H - 40);
+  x.font = '500 26px Rubik, sans-serif'; x.fillStyle = '#8a9a92'; x.textAlign = 'center'; x.fillText('סל חכם · חי אפליקציות', W / 2, H - 40 - P * 2);
+  return c;
+}
+async function shareNotebookImage(items, to, opts){
+  const c = await notebookCanvas(items, to, opts);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], 'reshimat-kniyot.png', {type: 'image/png'});
   try { if (navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file], title: 'רשימת קניות'}); return; } } catch(e) { if (e.name === 'AbortError') return; }
@@ -2404,6 +2535,7 @@ async function renderSettings(){
       <div class="set-row"><div class="tx">איפוס מחלקות שתיקנתי<small>${Object.keys(S.catOv).length} תיקונים שמורים (כולל טרי/קפוא)</small></div><button class="link-btn r" id="clrOv">איפוס</button></div>
       <div class="set-row"><div class="tx">מחיקת כל הנתונים</div><button class="link-btn r" id="clrAll">מחיקה</button></div>
     </div>
+    <button class="btn" id="sShareApp" style="width:100%;margin:4px 0 8px;background:#eef3fb;color:#24406b">שיתוף האפליקציה עם חברים ומשפחה</button>
     <div class="brand">סל חכם · גרסה ${VERSION}<br>פותח על ידי <b>חי אפליקציות</b><br>
       <a href="https://wa.me/${WA}" target="_blank" rel="noopener">לפניות בוואטסאפ (הודעות בלבד)</a></div>`;
   $('#segView').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.view = b.dataset.v; save(); renderSettings(); };
@@ -2416,6 +2548,7 @@ async function renderSettings(){
   $('#sKey').onchange = e => { S.settings.aiKey = e.target.value.trim(); save(); toast(S.settings.aiKey ? 'המפתח נשמר' : 'המפתח הוסר'); };
   $('#sModel').onchange = e => { S.settings.aiModel = e.target.value.trim() || 'gemini-3.5-flash'; save(); };
   $('#impBtn').onclick = () => $('#importFile').click();
+  $('#sShareApp').onclick = shareApp;
   $('#snapBtn').onclick = openSnapshots;
   $('#clrOv').onclick = () => { if (confirm('לאפס את תיקוני המחלקות?')){ S.catOv = {}; save(); renderSettings(); } };
   $('#clrAll').onclick = async () => { if (confirm('למחוק את כל הנתונים? כדאי לגבות קודם.') && confirm('בטוח?')){ await preSnap(); setState(null); save(); renderAll(); } };
