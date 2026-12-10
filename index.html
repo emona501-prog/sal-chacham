@@ -264,7 +264,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.3';
+const VERSION = '1.4';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -335,7 +335,7 @@ const NUMW = {'אחד':1,'אחת':1,'שניים':2,'שתיים':2,'שני':2,'ש
 const UNITS = new Set(['קילו','ק"ג','קג','ק״ג','קילוגרם','גרם','גר','ג\'','ליטר','ליטרים','ל\'','מ"ל','חבילה','חבילות','חב\'','בקבוק','בקבוקים','קרטון','קרטונים','מגש','מגשים','שקית','שקיות','יחידות','יחידה','יח\'','זוג','זוגות','קופסה','קופסאות','קופסא','פחית','פחיות','מארז','מארזים','שישייה','שישיות','חפיסה','חפיסות','צנצנת','צנצנות','גליל','גלילים','ראש','ראשים','צרור','צרורות','ארגז','ארגזים']);
 
 /* ---------- אחסון + גיבוי ---------- */
-function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-2.5-flash'},seenVersion:'',lastFileBackup:0}}
+function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-3.5-flash-lite'},seenVersion:'',lastFileBackup:0}}
 let S, imgCache = {};
 function readLS(){ try { const j = JSON.parse(localStorage.getItem(LS)); return j && typeof j === 'object' && Array.isArray(j.list) ? j : null; } catch(e) { return null; } }
 function setState(obj){
@@ -1009,17 +1009,24 @@ function applyReceiptLearning(rItems, date, store, asBought){
 /* ---------- בינה מלאכותית (Gemini) + זיהוי טקסט ---------- */
 async function gemini(prompt, images){
   const k = S.settings.aiKey; if (!k) throw new Error('nokey');
-  const m = S.settings.aiModel || 'gemini-2.5-flash';
+  let m = S.settings.aiModel || 'gemini-3.5-flash-lite';
   const parts = [{text: prompt}];
   for (const dataURL of [].concat(images)){
     const [meta, b64] = dataURL.split(',');
     parts.push({inline_data: {mime_type: (meta.match(/data:([^;]+)/) || [,'image/jpeg'])[1], data: b64}});
   }
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(k)}`, {
+  const call = model => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(k)}`, {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({contents: [{parts}], generationConfig: {responseMimeType: 'application/json', temperature: 0.1}})
   });
-  const j = await r.json().catch(() => ({}));
+  let r = await call(m), j = await r.json().catch(() => ({}));
+  if (!r.ok){
+    // גוגל החליפה מודל – עוברים אוטומטית למודל שהיא ממליצה עליו
+    const msg = (j.error && j.error.message) || '';
+    const sug = (msg.match(/use (?:models\/)?(gemini-[\w.\-]+)/i) || [])[1];
+    const alt = sug || (r.status === 404 || /no longer|not found|deprecated/i.test(msg) ? 'gemini-3.5-flash-lite' : null);
+    if (alt && alt !== m){ m = alt; r = await call(m); j = await r.json().catch(() => ({})); if (r.ok){ S.settings.aiModel = m; save(); } }
+  }
   if (!r.ok) throw new Error((j.error && j.error.message) || ('שגיאה ' + r.status));
   const t = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
   return JSON.parse(t.replace(/^\s*```(json)?/,'').replace(/```\s*$/,''));
@@ -1156,9 +1163,9 @@ function mergeSegments(parts){
   const res = {store:'', date:null, total:null, items:[], savings:null};
   for (const p of parts){
     res.store = res.store || p.store; res.date = res.date || p.date; if (p.total != null) res.total = p.total; if (p.savings != null) res.savings = p.savings;
-    const tail = res.items.slice(-6), sig = i => (i.barcode || i.name) + '|' + i.price;
+    const tail = res.items.slice(-8), sig = i => (i.barcode ? i.barcode : '') + '|' + i.price + '|' + (i.qty || 1);
     let skip = 0;
-    for (let k = Math.min(6, p.items.length); k > 0; k--){
+    for (let k = Math.min(8, p.items.length, tail.length); k > 0; k--){
       const head = p.items.slice(0, k).map(sig).join(','), endSig = tail.slice(-k).map(sig).join(',');
       if (head === endSig){ skip = k; break; }
     }
@@ -1176,7 +1183,8 @@ const RECEIPT_PROMPT = `התמונות הן קטעים רצופים של קבל�
 - התעלם מכותרת (כתובת, טלפון, איחוד עוסקים) ומהסוף (מזומן, עודף, עיגול, אשראי).
 - total = הסכום שליד "לתשלום". savings = "חסכת" אם יש. date מהקבלה.
 החזר JSON בלבד:
-{"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"savings":number|null,"items":[{"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number}]}
+{"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"savings":number|null,"items":[{"part":number,"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number}]}
+part = מספר התמונה (1, 2, 3...) שבה מופיעה השורה. אם שורה מופיעה בשתי תמונות (באזור החפיפה) – רשום אותה פעם אחת בלבד.
 price = הסכום של השורה לפני הנחה. discount = סכום ההנחות (שלילי) או 0. name – כפי שמודפס, באיות תקין. אל תמציא נתונים.`;
 const LIST_PROMPT = `בתמונה רשימת קניות (כנראה בכתב יד, בעברית). החזר JSON בלבד: {"items":[{"name":string,"qty":number|null,"unit":string|null}]}. כתוב את שמות המוצרים באיות תקין בעברית.`;
 
@@ -1258,7 +1266,16 @@ async function scanReceipt(done, fromFinish){
   modal(`<h3>קורא את הקבלה...</h3><p id="scMsg">${S.settings.aiKey ? 'זיהוי חכם של ' + shots.length + ' צילומים' : 'זיהוי טקסט במכשיר – ' + shots.length + ' צילומים (בפעם הראשונה לוקח יותר זמן)'}</p><div class="prog"><div id="scBar"></div></div>`);
   try {
     let r;
-    if (S.settings.aiKey){ $('#scBar').style.width = '55%'; r = await gemini(RECEIPT_PROMPT, shots); r.aiRead = true; }
+    if (S.settings.aiKey){
+      $('#scBar').style.width = '55%'; r = await gemini(RECEIPT_PROMPT, shots); r.aiRead = true;
+      if (shots.length > 1 && (r.items || []).some(i => i.part)){
+        const parts = [...new Set(r.items.map(i => i.part || 1))].sort((a,b) => a - b)
+          .map(pn => ({items: r.items.filter(i => (i.part || 1) === pn)}));
+        const before = r.items.length;
+        r.items = mergeSegments(parts).items;
+        r.dupRemoved = before - r.items.length;
+      }
+    }
     else {
       const texts = await tesseractTexts(shots, p => { const b = $('#scBar'); if (b) b.style.width = Math.round(5 + p * 90) + '%'; });
       r = mergeSegments(texts.map(t => parseReceiptText(t, S.bc)));
@@ -1289,7 +1306,7 @@ function reviewReceipt(r, done, fromFinish){
     <datalist id="storesDL2">${S.stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <div style="display:flex;gap:8px"><div style="flex:1"><label class="f">תאריך</label><input class="in" id="rDate" type="date" value="${esc(r.date || ymd(new Date()))}"></div>
     <div style="flex:1"><label class="f">לתשלום ₪</label><input class="in" id="rTotal" inputmode="decimal" value="${r.total ?? ''}"></div></div>
-    <label class="f">מוצרים (${r.items.length})${r.savings ? ` · חסכת ${money(r.savings)}` : ''}</label><div id="rRows">${rows()}</div>
+    <label class="f">מוצרים (${r.items.length})${r.savings ? ` · חסכת ${money(r.savings)}` : ''}${r.dupRemoved ? ` · הוסרו ${r.dupRemoved} שורות כפולות מהחפיפה` : ''}</label><div id="rRows">${rows()}</div>
     <button class="link-btn" id="rAdd">+ שורה</button>
     <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn p" id="rSave">שמירה</button></div>`, sh => {
     const sync = () => sh.querySelectorAll('.rv').forEach(el => {
@@ -1702,7 +1719,7 @@ async function renderSettings(){
   $('#sVoice').onchange = e => { S.settings.voiceAuto = e.target.checked; save(); };
   $('#sName').onchange = e => { S.settings.myName = norm(e.target.value); save(); };
   $('#sKey').onchange = e => { S.settings.aiKey = e.target.value.trim(); save(); toast(S.settings.aiKey ? 'המפתח נשמר' : 'המפתח הוסר'); };
-  $('#sModel').onchange = e => { S.settings.aiModel = e.target.value.trim() || 'gemini-2.5-flash'; save(); };
+  $('#sModel').onchange = e => { S.settings.aiModel = e.target.value.trim() || 'gemini-3.5-flash-lite'; save(); };
   $('#impBtn').onclick = () => $('#importFile').click();
   $('#snapBtn').onclick = openSnapshots;
   $('#clrOv').onclick = () => { if (confirm('לאפס את תיקוני המחלקות?')){ S.catOv = {}; save(); renderSettings(); } };
