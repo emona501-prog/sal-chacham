@@ -264,7 +264,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.6';
+const VERSION = '1.7';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -1089,7 +1089,7 @@ const RC_DEP = /פיק[דר]|ביק[דר]|פקדון|פיקדון|בו[רד][ד�
 const RC_PROMO = /מעל|מבצע|\bב\d+\.\d|\d+ב\d|ב-\d|יח'? ב|קנה|קבל/;
 const RC_WEIGHT = /ק["'״]?[גה1]|קג|קילו|ק"\d/;
 function rcNums(t){
-  const dec = [], re = /(-?)(\d+\.\d{1,2})(-?)/g; let m;
+  const dec = [], re = /(?<![\d.])(-?)(\d{1,5}\.\d{1,2})(?![\d])(-?)/g; let m;
   while ((m = re.exec(t))){ const v = parseFloat(m[2]); dec.push((m[1] || m[3]) ? -v : v); }
   return dec;
 }
@@ -1209,6 +1209,42 @@ dept = המחלקה בסופר, אחת מ: ${CATS.map(c => c.id + ' (' + c.name 
 price = הסכום של השורה לפני הנחה. discount = סכום ההנחות (שלילי) או 0. name – כפי שמודפס, באיות תקין. אל תמציא נתונים.`;
 const LIST_PROMPT = `בתמונה רשימת קניות (כנראה בכתב יד, בעברית). החזר JSON בלבד: {"items":[{"name":string,"qty":number|null,"unit":string|null}]}. כתוב את שמות המוצרים באיות תקין בעברית.`;
 
+
+/* ---------- הכנת תמונת קבלה: חיתוך הקבלה מהרקע וחלוקה לחלקים חדים ---------- */
+function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+async function prepReceiptImage(src){
+  const img = await loadImg(src);
+  const W = img.naturalWidth, H = img.naturalHeight;
+  // מפת בהירות מוקטנת למציאת הנייר הלבן
+  const sw = 240, sh = Math.max(1, Math.round(H * sw / W));
+  const c0 = document.createElement('canvas'); c0.width = sw; c0.height = sh;
+  const x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0, sw, sh);
+  const d = x0.getImageData(0, 0, sw, sh).data;
+  const bright = (x, y) => { const k = (y * sw + x) * 4; return (d[k] + d[k+1] + d[k+2]) / 3 > 165 && Math.max(d[k], d[k+1], d[k+2]) - Math.min(d[k], d[k+1], d[k+2]) < 45; };
+  const colF = [], rowF = [];
+  for (let x = 0; x < sw; x++){ let n = 0; for (let y = 0; y < sh; y++) if (bright(x, y)) n++; colF.push(n / sh); }
+  const run = (arr, th) => { let best = [0, arr.length - 1, 0], st = -1; for (let i = 0; i <= arr.length; i++){ if (i < arr.length && arr[i] > th){ if (st < 0) st = i; } else if (st >= 0){ if (i - st > best[2]) best = [st, i - 1, i - st]; st = -1; } } return best; };
+  const cr = run(colF, 0.25);
+  for (let y = 0; y < sh; y++){ let n = 0; for (let x = cr[0]; x <= cr[1]; x++) if (bright(x, y)) n++; rowF.push(n / Math.max(1, cr[1] - cr[0] + 1)); }
+  const rr = run(rowF, 0.35);
+  let cx = cr[0] / sw * W, cw = (cr[1] - cr[0] + 1) / sw * W, cy = rr[0] / sh * H, ch = (rr[1] - rr[0] + 1) / sh * H;
+  // אם לא נמצא נייר ברור – משתמשים בכל התמונה
+  if (cw < W * 0.12 || ch < H * 0.2 || (cw > W * 0.95 && ch > H * 0.95)){ cx = 0; cy = 0; cw = W; ch = H; }
+  else { const px = cw * 0.04, py = ch * 0.01; cx = Math.max(0, cx - px); cy = Math.max(0, cy - py); cw = Math.min(W - cx, cw + 2 * px); ch = Math.min(H - cy, ch + 2 * py); }
+  // חלוקה לחלקים: כל חלק בגובה ~1.5 מהרוחב, עם חפיפה
+  const segH = Math.max(cw * 1.5, 400), ov = segH * 0.15, out = [];
+  const n = ch <= segH * 1.15 ? 1 : Math.ceil((ch - ov) / (segH - ov));
+  const step = n > 1 ? (ch - segH) / (n - 1) : 0;
+  for (let i = 0; i < n; i++){
+    const sy = cy + i * step, hh = n > 1 ? segH : ch;
+    const sc = Math.min(2.5, 1800 / Math.max(cw, hh));
+    const c = document.createElement('canvas'); c.width = Math.round(cw * sc); c.height = Math.round(hh * sc);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, cx, sy, cw, hh, 0, 0, c.width, c.height);
+    out.push(c.toDataURL('image/jpeg', 0.9));
+  }
+  return out;
+}
+function fileToFullURL(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
 /* ---------- מצלמה לקבלה ארוכה – צילום בקטעים ---------- */
 function multiShot(){
   return new Promise(async resolve => {
@@ -1230,7 +1266,7 @@ function multiShot(){
     q('#camStrip').onclick = e => { const b = e.target.closest('[data-rm]'); if (b){ shots.splice(+b.dataset.rm, 1); strip(); } };
     const shoot = () => {
       if (!v.videoWidth) return;
-      const sc = Math.min(1, 2000 / Math.max(v.videoWidth, v.videoHeight));
+      const sc = Math.min(1, 3000 / Math.max(v.videoWidth, v.videoHeight));
       const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
       c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
       shots.push(c.toDataURL('image/jpeg', 0.88)); strip();
@@ -1249,7 +1285,7 @@ function multiShot(){
     q('#camX').onclick = () => finish([]);
     q('#camDone').onclick = () => finish(shots);
     q('#camGal').onclick = async () => {
-      const fs = await pickImages(); for (const f of fs){ try { shots.push(await fileToDataURL(f, 2000, 0.88)); } catch(_){} } strip();
+      const fs = await pickImages(); for (const f of fs){ try { shots.push(await fileToFullURL(f)); } catch(_){} } strip();
     };
     try {
       stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}, audio: false});
@@ -1304,6 +1340,12 @@ async function scanReceipt(done, fromFinish){
   readShots(shots, done, fromFinish);
 }
 async function readShots(shots, done, fromFinish){
+  if (!shots.prepared){
+    modal(`<h3>מכין את הצילומים...</h3><div class="prog"><div style="width:20%"></div></div>`);
+    const out = [];
+    for (const sh of shots){ try { out.push(...await prepReceiptImage(sh)); } catch(_) { out.push(sh); } }
+    out.prepared = true; shots = out;
+  }
   modal(`<h3>קורא את הקבלה...</h3><p id="scMsg">${S.settings.aiKey ? 'זיהוי חכם של ' + shots.length + ' צילומים' : 'זיהוי טקסט במכשיר – ' + shots.length + ' צילומים (בפעם הראשונה לוקח יותר זמן)'}</p><div class="prog"><div id="scBar"></div></div>`);
   try {
     let r;
