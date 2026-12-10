@@ -1386,7 +1386,14 @@ function saveReceiptAsTrip(r){
   toast('הקבלה נשמרה בארכיון', 'ביטול', () => { S = JSON.parse(snap); save(); renderAll(); });
 }
 function attachReceiptToTrip(t, r){
+  const onlyReceipt = t.receipt && t.items.length === t.receipt.length && t.items.every((x, i) => x.name === t.receipt[i].name);
+  if (onlyReceipt){
+    t.items = r.items.filter(i => (i.price||0) >= 0 && !/^הנחה/.test(i.name)).map(i => ({name: i.name, qty: i.qty, unit: '', cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), price: i.price, unitPrice: i.unitPrice, barcode: i.barcode || null}));
+    if (r.date){ t.date = r.date; t.heb = hebDate(fromYmd(r.date)); }
+    if (r.store) t.store = r.store;
+  }
   t.receipt = r.items; if (r.total != null) t.total = r.total; if (r.store && !t.store) t.store = r.store;
+  S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
   matchReceipt(t.items, r.items);
   t.items.forEach(i => { if (i.unitPrice != null) learnPrice(i.name, i.unitPrice, t.date, t.store, i.cat); });
   applyReceiptLearning(r.items, t.date, t.store, false);
