@@ -264,7 +264,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.5';
+const VERSION = '1.6';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -1202,7 +1202,8 @@ const RECEIPT_PROMPT = `התמונות הן קטעים רצופים של קבל�
 - בסוף בדוק: סכום כל (price + discount) צריך להיות שווה בדיוק ל-total. אם לא – חפש שורה שדילגת עליה, שורה כפולה או כמות ששייכת למוצר אחר, ותקן לפני שאתה מחזיר.
 - total = הסכום שליד "לתשלום". savings = "חסכת" אם יש. date מהקבלה.
 החזר JSON בלבד:
-{"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"savings":number|null,"items":[{"part":number,"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number,"dept":string}]}
+{"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"savings":number|null,"items":[{"part":number,"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number,"dept":string}],"lines":[{"part":number,"text":string}]}
+בנוסף החזר בשדה "lines" תעתיק מדויק של הקבלה, שורה אחר שורה מלמעלה למטה, בדיוק כפי שהיא מודפסת (שם, ברקוד, מספרים, "x", "יחידה", "ק\"ג", מספרים שליליים), מהכותרת "שם פריט" ועד שורת "לתשלום" כולל. כל שורה פעם אחת בלבד – גם באזור החפיפה. כל פריט: {"part":מספר התמונה,"text":השורה}.
 part = מספר התמונה (1, 2, 3...) שבה מופיעה השורה. אם שורה מופיעה בשתי תמונות (באזור החפיפה) – רשום אותה פעם אחת בלבד.
 dept = המחלקה בסופר, אחת מ: ${CATS.map(c => c.id + ' (' + c.name + ')').join(', ')}.
 price = הסכום של השורה לפני הנחה. discount = סכום ההנחות (שלילי) או 0. name – כפי שמודפס, באיות תקין. אל תמציא נתונים.`;
@@ -1307,13 +1308,29 @@ async function readShots(shots, done, fromFinish){
   try {
     let r;
     if (S.settings.aiKey){
-      $('#scBar').style.width = '55%'; r = await gemini(RECEIPT_PROMPT, shots); r.aiRead = true;
-      if (shots.length > 1 && (r.items || []).some(i => i.part)){
-        const parts = [...new Set(r.items.map(i => i.part || 1))].sort((a,b) => a - b)
-          .map(pn => ({items: r.items.filter(i => (i.part || 1) === pn)}));
-        const before = r.items.length;
-        r.items = mergeSegments(parts).items;
-        r.dupRemoved = before - r.items.length;
+      $('#scBar').style.width = '55%';
+      const g = await gemini(RECEIPT_PROMPT, shots);
+      // דרך א: הפריטים כפי שהבינה המלאכותית סידרה אותם
+      const A = JSON.parse(JSON.stringify(g)); A.aiRead = true;
+      if (shots.length > 1 && (A.items || []).some(i => i.part)){
+        const parts = [...new Set(A.items.map(i => i.part || 1))].sort((a,b) => a - b).map(pn => ({items: A.items.filter(i => (i.part || 1) === pn)}));
+        const before = A.items.length; A.items = mergeSegments(parts).items; A.dupRemoved = before - A.items.length;
+      }
+      normalizeReceipt(A);
+      r = A;
+      // דרך ב: תעתיק שורה-שורה, מפוענח במנתח הקבלות של האפליקציה – מדויק יותר בכמויות והנחות
+      if (Array.isArray(g.lines) && g.lines.length){
+        const pnums = [...new Set(g.lines.map(l => (l && l.part) || 1))].sort((a,b) => a - b);
+        const segs = pnums.map(pn => parseReceiptText(g.lines.filter(l => ((l && l.part) || 1) === pn).map(l => typeof l === 'string' ? l : l.text).join('\n'), S.bc));
+        const B = mergeSegments(segs);
+        B.store = g.store || B.store; B.branch = g.branch; B.date = g.date || B.date; B.total = g.total ?? B.total; B.savings = g.savings ?? B.savings; B.aiRead = true;
+        normalizeReceipt(B);
+        // שמות טובים יותר מדרך א לפי ברקוד
+        const nm = {}; A.items.forEach(i => { if (i.barcode && !/^מוצר/.test(i.name)) nm[i.barcode] = i.name; });
+        B.items.forEach(i => { if (i.barcode && nm[i.barcode] && (/^מוצר/.test(i.name) || i.name.length < 4)) i.name = nm[i.barcode]; if (i.cat === 'other') i.cat = categorize(i.name); });
+        const sum = x => x.items.reduce((t, i) => t + (i.price || 0), 0);
+        const tot = B.total ?? A.total;
+        if (tot != null && B.items.length && Math.abs(sum(B) - tot) <= Math.abs(sum(A) - tot) + 0.01) r = B;
       }
     }
     else {
@@ -1322,7 +1339,7 @@ async function readShots(shots, done, fromFinish){
       r.raw = texts.join('\n-----\n');
       if (r.total) r.items = r.items.filter(i => Math.abs(i.price || 0) <= r.total * 0.6 || r.items.length < 3);
     }
-    reviewReceipt(normalizeReceipt(r), done, fromFinish);
+    reviewReceipt(r.aiRead ? r : normalizeReceipt(r), done, fromFinish);
   } catch(e) {
     closeModal();
     const busy = /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
