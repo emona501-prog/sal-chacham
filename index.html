@@ -1028,6 +1028,12 @@ async function gemini(prompt, images){
     body: JSON.stringify({contents: [{parts}], generationConfig: {responseMimeType: 'application/json', temperature: 0.1}})
   });
   let r = await call(m), j = await r.json().catch(() => ({}));
+  // עומס זמני אצל גוגל – מנסים שוב, ואם עדיין עמוס עוברים למודל הקל
+  const busy = () => r.status === 503 || r.status === 429 || r.status === 500 || /high demand|overloaded|unavailable|try again/i.test((j.error && j.error.message) || '');
+  if (!r.ok && busy()){
+    await new Promise(z => setTimeout(z, 2500)); r = await call(m); j = await r.json().catch(() => ({}));
+    if (!r.ok && busy() && m !== 'gemini-3.5-flash-lite'){ r = await call('gemini-3.5-flash-lite'); j = await r.json().catch(() => ({})); }
+  }
   if (!r.ok){
     // גוגל החליפה מודל – עוברים אוטומטית למודל שהיא ממליצה עליו
     const msg = (j.error && j.error.message) || '';
@@ -1287,6 +1293,9 @@ function normalizeReceipt(r){
 async function scanReceipt(done, fromFinish){
   const shots = await multiShot();
   if (!shots.length){ if (fromFinish) openFinish(); return; }
+  readShots(shots, done, fromFinish);
+}
+async function readShots(shots, done, fromFinish){
   modal(`<h3>קורא את הקבלה...</h3><p id="scMsg">${S.settings.aiKey ? 'זיהוי חכם של ' + shots.length + ' צילומים' : 'זיהוי טקסט במכשיר – ' + shots.length + ' צילומים (בפעם הראשונה לוקח יותר זמן)'}</p><div class="prog"><div id="scBar"></div></div>`);
   try {
     let r;
@@ -1309,9 +1318,13 @@ async function scanReceipt(done, fromFinish){
     reviewReceipt(normalizeReceipt(r), done, fromFinish);
   } catch(e) {
     closeModal();
-    modal(`<h3>לא הצלחתי לקרוא את הקבלה</h3><p>${esc(e.message === 'nokey' ? '' : e.message || '')}</p>
-      <div class="tip">לזיהוי מדויק של קבלות מומלץ להוסיף בהגדרות <b>מפתח Gemini</b> (חינמי).</div>
-      <div class="btns"><button class="btn p" data-close>סגירה</button></div>`);
+    const busy = /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
+    modal(`<h3>לא הצלחתי לקרוא את הקבלה</h3>
+      <p>${busy ? 'השרת של גוגל עמוס כרגע. זה זמני – אפשר לנסות שוב בעוד דקה, עם אותם צילומים.' : esc(e.message === 'nokey' ? '' : e.message || '')}</p>
+      ${!S.settings.aiKey ? '<div class="tip">לזיהוי מדויק של קבלות מומלץ להוסיף בהגדרות <b>מפתח Gemini</b> (חינמי).</div>' : ''}
+      <div class="btns"><button class="btn" data-close>סגירה</button><button class="btn p" id="scRetry">לנסות שוב</button></div>`, sh => {
+      sh.querySelector('#scRetry').onclick = () => { closeModal(); readShots(shots, done, fromFinish); };
+    });
   }
 }
 function reviewReceipt(r, done, fromFinish){
