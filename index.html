@@ -253,6 +253,15 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 .selist.bycat .selh{background:#fff;padding:12px 0}
 .sitems .scat{display:flex;width:100%;align-items:center;gap:8px;border:0;border-bottom:1px solid #e6ece8;background:#f5f8f6;padding:8px 10px;font:inherit;font-size:14px;font-weight:700;text-align:start;color:#26372e}
 .sitems .scat .t{flex:1}.sitems .scat small{font-weight:500;color:#7a8a82}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.rcard{background:#fff;border-radius:14px;box-shadow:0 1px 6px rgba(0,0,0,.06);overflow:hidden;cursor:pointer}
+.rcard .rimg{height:150px;background:#f1f3ef;display:flex;align-items:center;justify-content:center;color:#9aa8a1;font-size:13px;overflow:hidden}
+.rcard .rimg img{width:100%;height:100%;object-fit:cover;object-position:top}
+.rcard .rinf{padding:8px 10px;display:flex;flex-direction:column;gap:1px;font-size:12.5px;color:#6b7b73}
+.rcard .rinf b{color:#26372e;font-size:14px}.rcard .rinf .rt{color:#1f5c42;font-size:16px;margin-top:2px}
+.rimgs{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto;border-radius:12px;border:1px solid #e2e9e5;background:#f7f7f4;padding:4px}
+.rimgs img{width:100%;border-radius:8px;cursor:zoom-in}
+.rimgs img.big{width:220%;max-width:none;cursor:zoom-out}
 .whatsnew li{margin:6px 0;line-height:1.55}
 </style>
 </head>
@@ -319,11 +328,12 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.2';
+const VERSION = '2.3';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  '"הקבלות שלי" בלשונית לוח – כל הקבלות שסרקתם, עם הצילום, השורות והסכום',
   'שליחה וחלוקה לפי מחלקות – למשל כל הירקות לדניאל',
   'דיבור משופר: אומרים מוצר, הפסקה קטנה, ואז את הבא – כל מוצר נכנס בשורה משלו',
   'שיפורים ותיקוני באגים',
@@ -742,7 +752,12 @@ function cheaperElsewhere(name, store){
   if (pct < (S.settings.alertPct ?? 5)) return null;
   return {store: best.s, p: best.p, cur: cur.p, pct: Math.round(pct), approx, d: best.d};
 }
+function rebuildLearn(){
+  for (const k in S.learn){ S.learn[k].bought = 0; S.learn[k].dates = []; }
+  for (const t of [...S.archive].sort((a, b) => a.date < b.date ? -1 : 1)) for (const i of t.items || []) learnBought(i, t.date);
+}
 function rebuildPx(){
+  try { rebuildLearn(); } catch(_) {}
   S.px = {};
   for (const t of S.archive){
     const st = t.store || '';
@@ -1287,6 +1302,7 @@ function finishTrip(total, store, date, receipt){
   const trip = {id: uid(), date, ts: Date.now(), total, store, heb: hebDate(d), items};
   if (receipt) trip.receipt = receipt.items;
   S.archive.push(trip);
+  if (receipt) storeRcptImgs(trip, receipt.shots);
   S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
   items.forEach(i => { learnBought(i, date); if (i.unitPrice != null){ learnPrice(i.name, i.unitPrice, date, store, i.cat); if (!i.barcode) addPx(null, i.name, i.unitPrice, i.price != null ? i.price / (i.qty || 1) : null, date, store); } });
   S.curStore = '';
@@ -1676,7 +1692,8 @@ async function readShots(shots, done, fromFinish){
       r.raw = texts.join('\n-----\n');
       if (r.total) r.items = r.items.filter(i => Math.abs(i.price || 0) <= r.total * 0.6 || r.items.length < 3);
     }
-    reviewReceipt(r.aiRead ? r : normalizeReceipt(r), done, fromFinish);
+    r = r.aiRead ? r : normalizeReceipt(r); r.shots = shots;
+    reviewReceipt(r, done, fromFinish);
   } catch(e) {
     closeModal();
     const busy = /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
@@ -1754,10 +1771,25 @@ function reviewReceipt(r, done, fromFinish){
     };
   });
 }
+function compressURL(src, max, q){
+  return loadImg(src).then(img => { const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); });
+}
+// שמירת צילומי הקבלה (מוקטנים) – בגיבוי הפנימי, לא בזיכרון הרגיל
+async function storeRcptImgs(t, shots){
+  if (!t || !shots || !shots.length) return;
+  for (let i = 0; i < (t.rimg || 0); i++) await IDB.del('img', 'rcpt:' + t.id + ':' + i);
+  let n = 0;
+  for (const sh of shots){ try { await IDB.put('img', 'rcpt:' + t.id + ':' + n, await compressURL(sh, 1500, 0.72)); n++; } catch(_){} }
+  t.rimg = n; save(); if (curView === 'arch') renderArchive();
+}
+async function delRcptImgs(t){ for (let i = 0; i < (t.rimg || 0); i++) await IDB.del('img', 'rcpt:' + t.id + ':' + i); }
 function saveReceiptAsTrip(r){
   const snap = JSON.stringify(S);
   const items = r.items.filter(i => (i.price||0) >= 0 && !/^הנחה/.test(i.name)).map(i => ({name: i.name, qty: i.qty, unit: '', cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), price: i.price, unitPrice: i.unitPrice, barcode: i.barcode || null}));
-  S.archive.push({id: uid(), date: r.date, ts: Date.now(), total: r.total, store: r.store, heb: hebDate(fromYmd(r.date)), items, receipt: r.items});
+  const nt = {id: uid(), date: r.date, ts: Date.now(), total: r.total, store: r.store, heb: hebDate(fromYmd(r.date)), items, receipt: r.items};
+  S.archive.push(nt); storeRcptImgs(nt, r.shots);
   S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
   applyReceiptLearning(r.items, r.date, r.store, true);
   rebuildPx();
@@ -1773,6 +1805,7 @@ function attachReceiptToTrip(t, r){
     if (r.store) t.store = r.store;
   }
   t.receipt = r.items; if (r.total != null) t.total = r.total; if (r.store && !t.store) t.store = r.store;
+  storeRcptImgs(t, r.shots);
   S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
   matchReceipt(t.items, r.items);
   t.items.forEach(i => { if (i.unitPrice != null) learnPrice(i.name, i.unitPrice, t.date, t.store, i.cat); });
@@ -2090,9 +2123,50 @@ function checkIncoming(){
 }
 
 /* ---------- ארכיון ---------- */
+let archMode = 'all';
+function renderReceipts(box){
+  const rs = [...S.archive].filter(t => t.receipt && t.receipt.length).reverse();
+  let html = `<div class="seg" id="arSeg"><button data-a="all">כל הקניות (${S.archive.length})</button><button data-a="rc" class="on">הקבלות שלי (${rs.length})</button></div>`;
+  if (!rs.length){ box.innerHTML = html + `<div class="empty-st">עדיין אין קבלות סרוקות.<br>לוחצים <b>סריקת קבלה חדשה</b> למעלה – והקבלה נשמרת כאן עם הצילום שלה.</div>`; return; }
+  html += `<div class="rgrid">${rs.map(t => { const d = fromYmd(t.date), sum = t.receipt.reduce((a, r) => a + (r.price || 0), 0);
+    return `<div class="rcard" data-rt="${t.id}"><div class="rimg" id="rth-${t.id}">${t.rimg ? '' : '<span>אין צילום</span>'}</div>
+      <div class="rinf"><b>${esc(chainOf(t.store) || 'קבלה')}</b><span>${esc(t.heb || hebDate(d))}</span><span>${gdate(d)} · ${t.receipt.length} שורות</span><b class="rt">${money(t.total ?? sum)}</b></div></div>`; }).join('')}</div>`;
+  box.innerHTML = html;
+  rs.forEach(async t => { if (!t.rimg) return; const v = await IDB.get('img', 'rcpt:' + t.id + ':0'); const el = $('#rth-' + t.id); if (v && el) el.innerHTML = `<img src="${v}">`; });
+}
+async function openReceipt(t){
+  const d = fromYmd(t.date), imgs = [];
+  for (let i = 0; i < (t.rimg || 0); i++){ const v = await IDB.get('img', 'rcpt:' + t.id + ':' + i); if (v) imgs.push(v); }
+  const sum = t.receipt.reduce((a, r) => a + (r.price || 0), 0);
+  modal(`<h3>${esc(t.store || 'קבלה')}</h3><p style="margin-top:0;color:#7a8a82">${DAYS[d.getDay()]}, ${esc(t.heb || hebDate(d))} · ${gdate(d)}</p>
+    ${imgs.length ? `<div class="rimgs">${imgs.map((v, i) => `<img src="${v}" data-zi="${i}">`).join('')}</div><small style="color:#7a8a82">נגיעה בצילום מגדילה אותו</small>` : '<div class="tip">לקבלה הזו אין צילום שמור (נסרקה לפני שהתחלנו לשמור צילומים). אפשר ללחוץ "החלפת קבלה" ולסרוק אותה שוב.</div>'}
+    <div class="sec-t" style="margin:12px 0 6px">${t.receipt.length} שורות · לתשלום ${money(t.total ?? sum)}</div>
+    <div class="box" style="box-shadow:none;border:1px solid #e2e9e5">${t.receipt.map(r => `<div class="rcp"><span>${esc(r.name)}${r.qty && r.qty !== 1 ? ' ×' + fmtN(r.qty) : ''}${r.discount ? ' <small style="color:#c0392b">הנחה ' + money(r.discount) + '</small>' : ''}</span><span>${money(r.price)}</span></div>`).join('')}</div>
+    <div class="btns">${imgs.length ? '<button class="btn" id="roShare">שיתוף הצילום</button>' : ''}<button class="btn" id="roFix">תיקון</button><button class="btn" id="roRe">החלפת קבלה</button><button class="btn p" data-close>סגירה</button></div>`, sh => {
+    sh.querySelectorAll('[data-zi]').forEach(im => im.onclick = () => im.classList.toggle('big'));
+    const shb = sh.querySelector('#roShare');
+    if (shb) shb.onclick = async () => {
+      try { const files = await Promise.all(imgs.map(async (v, i) => new File([await (await fetch(v)).blob()], `kabala-${t.date}-${i + 1}.jpg`, {type: 'image/jpeg'})));
+        if (navigator.canShare && navigator.canShare({files})) await navigator.share({files, title: 'קבלה'}); else { const a = document.createElement('a'); a.href = imgs[0]; a.download = files[0].name; a.click(); } } catch(e) {}
+    };
+    sh.querySelector('#roFix').onclick = () => { closeModal(); const card = document.querySelector(`.trip[data-tid="${t.id}"]`); fixTrip(t); };
+    sh.querySelector('#roRe').onclick = () => { closeModal(); scanReceipt(r => attachReceiptToTrip(t, r)); };
+  });
+}
+function fixTrip(t){
+    const onlyReceipt = t.items.length === t.receipt.length && t.items.every((x, i) => x.name === t.receipt[i].name);
+    reviewReceipt({store: t.store, date: t.date, total: t.total, aiRead: true, items: t.receipt.map(x => ({...x}))}, r => {
+      t.store = r.store; t.date = r.date; t.heb = hebDate(fromYmd(r.date)); t.total = r.total; t.receipt = r.items;
+      if (onlyReceipt) t.items = r.items.map(i => ({name: i.name, qty: i.qty, unit: '', cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), price: i.price, unitPrice: i.unitPrice, barcode: i.barcode || null}));
+      S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
+      rebuildPx(); save(); renderAll(); toast('הקבלה עודכנה');
+    });
+  }
 function renderArchive(){
   const box = $('#archBody');
-  const top = `<div class="sec-t" style="margin-top:6px">ארכיון הקניות</div>`;
+  if (archMode === 'rc') return renderReceipts(box);
+  const nR = S.archive.filter(t => t.receipt && t.receipt.length).length;
+  const top = `<div class="seg" id="arSeg"><button data-a="all" class="on">כל הקניות (${S.archive.length})</button><button data-a="rc">הקבלות שלי (${nR})</button></div>`;
   if (!S.archive.length){ box.innerHTML = top + `<div class="empty-st">עדיין אין קניות בארכיון.<br>בסוף כל קנייה לוחצים <b>סיום קנייה</b>, רושמים כמה יצא – והיא נשמרת כאן לפי תאריך, לשנים.</div>`; bindArchTop(); return; }
   const trips = [...S.archive].reverse();
   let html = top, curM = null;
@@ -2109,29 +2183,25 @@ function renderArchive(){
       <div class="t ${t.total==null?'no':''}">${t.total==null ? 'בלי סכום' : money(t.total)}</div></div>
       <div class="items">${byCat.map(([c, its]) => `<div class="ic">${c.name}</div>${its.map(i => esc(i.name) + (qtyLabel(i) ? ' <small style="color:#7a8a82">'+esc(qtyLabel(i))+'</small>' : '') + (i.price != null ? ' <small style="color:#1f5c42">'+money(i.price)+'</small>' : '')).join(' · ')}`).join('')}
       ${t.receipt ? `<div class="ic">מהקבלה</div>${t.receipt.map(r => `<div class="rcp"><span>${esc(r.name)}${r.qty && r.qty !== 1 ? ' ×'+fmtN(r.qty) : ''}</span><span>${money(r.price)}</span></div>`).join('')}` : ''}
-      <div class="mini"><button data-ta="total">${t.total==null?'הוספת סכום':'עריכת סכום'}</button>${t.receipt ? '<button data-ta="fix">תיקון קבלה</button>' : ''}<button data-ta="rcp">${t.receipt ? 'החלפת קבלה' : 'צירוף קבלה'}</button><button data-ta="again">הוספה לרשימה שוב</button><button class="r" data-ta="del">מחיקה</button></div></div></div>`;
+      <div class="mini"><button data-ta="total">${t.total==null?'הוספת סכום':'עריכת סכום'}</button>${t.receipt ? '<button data-ta="view">הקבלה</button><button data-ta="fix">תיקון קבלה</button>' : ''}<button data-ta="rcp">${t.receipt ? 'החלפת קבלה' : 'צירוף קבלה'}</button><button data-ta="again">הוספה לרשימה שוב</button><button class="r" data-ta="del">מחיקה</button></div></div></div>`;
   }
   box.innerHTML = html; bindArchTop();
 }
 function bindArchTop(){ const b = $('#arScan'); if (b) b.onclick = () => scanReceipt(saveReceiptAsTrip); }
 $('#archBody').addEventListener('click', e => {
+  const sg = e.target.closest('#arSeg [data-a]'); if (sg){ archMode = sg.dataset.a; renderArchive(); return; }
+  const rc = e.target.closest('[data-rt]'); if (rc){ const t = S.archive.find(x => x.id === rc.dataset.rt); if (t) openReceipt(t); return; }
   const card = e.target.closest('.trip'); if (!card) return;
   const t = S.archive.find(x => x.id === card.dataset.tid); if (!t) return;
   const b = e.target.closest('[data-ta]');
   if (!b){ card.classList.toggle('open'); return; }
   const a = b.dataset.ta;
-  if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?')){ preSnap(); S.archive = S.archive.filter(x => x !== t); rebuildPx(); save(); renderAll(); } }
+  if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?')){ preSnap(); delRcptImgs(t); S.archive = S.archive.filter(x => x !== t); rebuildPx(); save(); renderAll(); } }
   if (a === 'again'){ addItems(t.items.map(i => ({name: i.name, qty: i.qty, unit: i.unit, cat: i.cat})), {noAsk: true}); switchView('list'); }
   if (a === 'rcp') scanReceipt(r => attachReceiptToTrip(t, r));
-  if (a === 'fix'){
-    const onlyReceipt = t.items.length === t.receipt.length && t.items.every((x, i) => x.name === t.receipt[i].name);
-    reviewReceipt({store: t.store, date: t.date, total: t.total, aiRead: true, items: t.receipt.map(x => ({...x}))}, r => {
-      t.store = r.store; t.date = r.date; t.heb = hebDate(fromYmd(r.date)); t.total = r.total; t.receipt = r.items;
-      if (onlyReceipt) t.items = r.items.map(i => ({name: i.name, qty: i.qty, unit: '', cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), price: i.price, unitPrice: i.unitPrice, barcode: i.barcode || null}));
-      S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
-      rebuildPx(); save(); renderAll(); toast('הקבלה עודכנה');
-    });
-  }
+  if (a === 'view'){ openReceipt(t); return; }
+  if (a === 'fix'){ fixTrip(t); return; }
+
   if (a === 'total'){
     modal(`<h3>סכום הקנייה</h3><input class="in" id="tT" type="number" inputmode="decimal" step="0.01" value="${t.total ?? ''}">
       <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn p" id="tS">שמירה</button></div>`, sh => {
@@ -2753,7 +2823,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 /* ---------- הפעלה ---------- */
 (async function init(){
-  try { migrateArchive(); if (!S.px || !S.pxBuilt) rebuildPx(); save(); } catch(_) {}
+  try { migrateArchive(); rebuildPx(); save(); } catch(_) {}
   const d = new Date();
   $('#hdate').textContent = `${DAYS[d.getDay()]} · ${hebDate(d) || gdate(d)}`;
   renderAll();
@@ -2762,7 +2832,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const v = await IDB.get('kv', 'state');
     if (v){ try { setState(JSON.parse(v)); localStorage.setItem(LS, v); toast('הנתונים שוחזרו מהגיבוי'); } catch(_){} }
   }
-  for (const [k, v] of await IDB.all('img')) imgCache[k] = v;
+  for (const [k, v] of await IDB.all('img')) if (!String(k).startsWith('rcpt:')) imgCache[k] = v;
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(_) {}
   renderAll(); saveIDB();
   const hadData = S.list.length || S.archive.length;
