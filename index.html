@@ -296,11 +296,14 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.9';
+const VERSION = '2.0';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'ניתוח חכם: השוואה בין חודשים עם הסבר למה הוצאת יותר או פחות',
+  'קניות לחגים מזוהות לבד ומסומנות בכתום בגרפים',
+  'טיפים לחיסכון לפי הקניות והמחירים שלך',
   'מאגר "המוצרים שלי" – כל מוצר שקניתם: תמונה, מחירים, כמה פעמים ובאיזה קצב',
   'המערכת לומדת את הדחיפות של כל מוצר ומזכירה מה כנראה חסר בבית',
   'אפשר לסמן מוצר כחיוני / רגיל / לפעמים',
@@ -2102,6 +2105,144 @@ function renderCalendar(){
   };
 }
 
+/* ---------- מנוע ניתוח: חגים, השוואת חודשים, הסברים וטיפים ---------- */
+const _holMemo = {};
+function holOn(ds){ return _holMemo[ds] ?? (_holMemo[ds] = holidayOf(fromYmd(ds))); }
+// קנייה של חג: עד 14 יום לפני חג גדול, או בתוך החג (חנוכה, חול המועד)
+function tripHoliday(t){
+  const d0 = fromYmd(t.date);
+  const own = holOn(t.date);
+  for (const name of MAJOR) if (own.includes(name)) return name;
+  const WIN = {'חנוכה': 5, 'פורים': 6, 'יום כיפור': 3};
+  for (let i = 1; i <= 14; i++){
+    const d = new Date(d0); d.setDate(d.getDate() + i);
+    const h = holOn(ymd(d));
+    for (const name of MAJOR) if (i <= (WIN[name] || 14) && h.split(' · ').some(x => x === name || (name === 'חנוכה' && x === 'חנוכה – נר 1'))) return name;
+  }
+  return '';
+}
+// פריטים עם מחיר מקנייה (מהקבלה אם יש, אחרת מהרשימה)
+function tripPriced(t){
+  const src = t.receipt && t.receipt.length ? t.receipt : t.items;
+  return src.filter(i => i.price != null && !/^הנחה/.test(i.name || '')).map(i => ({name: i.name, k: key(i.name), cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), qty: i.qty || 1, price: i.price, unit: i.unitPrice ?? i.price / (i.qty || 1)}));
+}
+function monthsData(){
+  const months = [], byKey = {};
+  for (const t of S.archive){
+    const mk = hebMonthKey(fromYmd(t.date));
+    let M = byKey[mk];
+    if (!M){ M = byKey[mk] = {key: mk, first: t.date, total: 0, trips: 0, hol: 0, holNames: new Set(), cats: {}, prods: {}, priced: 0, noTotal: 0}; months.push(M); }
+    M.trips++; if (t.total == null) M.noTotal++;
+    const tot = t.total || 0; M.total += tot;
+    const h = tripHoliday(t); if (h){ M.hol += tot; M.holNames.add(h); }
+    for (const i of tripPriced(t)){
+      M.priced += i.price;
+      M.cats[i.cat] = (M.cats[i.cat] || 0) + i.price;
+      const P = M.prods[i.k] || (M.prods[i.k] = {name: i.name, qty: 0, spend: 0, units: []});
+      P.qty += i.qty; P.spend += i.price; P.units.push(i.unit);
+    }
+  }
+  months.sort((a, b) => a.first < b.first ? -1 : 1);
+  return months;
+}
+function explainMonths(cur, prev){
+  const out = [], diff = cur.total - prev.total, pct = prev.total ? Math.round(diff / prev.total * 100) : 0;
+  const head = `ב${cur.key} הוצאת ${money(cur.total)} – ${diff >= 0 ? 'יותר' : 'פחות'} ב־${money(Math.abs(diff))}${prev.total ? ` (${Math.abs(pct)}%)` : ''} מאשר ב${prev.key}.`;
+  // חגים
+  const hd = cur.hol - prev.hol;
+  if (cur.hol > 0 || prev.hol > 0){
+    if (Math.abs(hd) > 20) out.push({w: Math.abs(hd), t: hd > 0 ? `${[...cur.holNames].join(' ו')}: ${money(cur.hol)} בקניות לחג – זה מסביר ${diff > 0 ? Math.min(100, Math.round(hd / diff * 100)) + '% מההפרש' : 'חלק מההוצאה'}.` : `ב${prev.key} היו קניות לחג (${[...prev.holNames].join(', ')}) ב־${money(prev.hol)}, ועכשיו פחות.`});
+  }
+  const regC = cur.total - cur.hol, regP = prev.total - prev.hol;
+  if (cur.hol || prev.hol){ const rd = regC - regP; out.push({w: Math.abs(rd) * 0.9, t: `בלי החגים: ${money(regC)} מול ${money(regP)} – ${Math.abs(rd) < Math.max(30, regP * 0.07) ? 'כמעט אותו דבר. ההפרש בעיקר בגלל החג.' : (rd > 0 ? 'עלייה' : 'ירידה') + ` של ${money(Math.abs(rd))} גם בימים רגילים.`}`}); }
+  // מספר קניות
+  if (cur.trips !== prev.trips) out.push({w: Math.abs(cur.trips - prev.trips) * (prev.total / Math.max(1, prev.trips)) * 0.5, t: `${cur.trips} קניות החודש מול ${prev.trips} בחודש הקודם.`});
+  // מחלקות
+  if (cur.priced && prev.priced){
+    const cd = CATS.map(c => ({c, d: (cur.cats[c.id] || 0) - (prev.cats[c.id] || 0)})).filter(x => Math.abs(x.d) >= 15).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+    cd.forEach(x => out.push({w: Math.abs(x.d), t: `${x.c.name}: ${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d))}`}));
+    // שינויי מחיר על אותם מוצרים
+    const ch = [];
+    for (const k in cur.prods) if (prev.prods[k]){
+      const a = prev.prods[k].units, b = cur.prods[k].units;
+      const pa = a.reduce((x, y) => x + y, 0) / a.length, pb = b.reduce((x, y) => x + y, 0) / b.length;
+      if (pa > 0 && Math.abs(pb - pa) / pa >= 0.05) ch.push({name: cur.prods[k].name, pa, pb, eff: (pb - pa) * cur.prods[k].qty});
+    }
+    const eff = ch.reduce((x, y) => x + y.eff, 0);
+    if (ch.length) out.push({w: Math.abs(eff) + 5, t: `מחירים ${eff >= 0 ? 'עלו' : 'ירדו'} על ${ch.length} מוצרים (השפעה ${money(Math.abs(eff))}): ${ch.sort((a, b) => Math.abs(b.eff) - Math.abs(a.eff)).slice(0, 3).map(x => `${x.name} ${x.pb > x.pa ? '+' : '−'}${Math.round(Math.abs(x.pb - x.pa) / x.pa * 100)}%`).join(', ')}.`});
+    // כמויות גדולות יותר
+    const more = [];
+    for (const k in cur.prods) if (prev.prods[k] && cur.prods[k].qty > prev.prods[k].qty * 1.4 && cur.prods[k].spend - prev.prods[k].spend > 10) more.push(cur.prods[k]);
+    if (more.length) out.push({w: more.reduce((x, y) => x + y.spend, 0) * 0.4, t: `קנית יותר מאותם מוצרים: ${more.slice(0, 4).map(x => x.name).join(', ')}.`});
+    // מוצרים שלא נקנו בחודש הקודם
+    const neu = Object.entries(cur.prods).filter(([k]) => !prev.prods[k]).map(([, v]) => v).sort((a, b) => b.spend - a.spend);
+    const ns = neu.reduce((x, y) => x + y.spend, 0);
+    if (ns >= 20) out.push({w: ns * 0.7, t: `${neu.length} מוצרים שלא קנית בחודש הקודם, ב־${money(ns)}${neu.length ? ': ' + neu.slice(0, 4).map(x => x.name).join(', ') : ''}.`});
+  } else if (!cur.priced || !prev.priced){
+    out.push({w: 0, t: 'לניתוח לפי מוצרים ומחירים צריך קבלות סרוקות בשני החודשים.'});
+  }
+  if (cur.noTotal) out.push({w: 0, t: `${cur.noTotal} קניות החודש בלי סכום – כדאי להשלים בארכיון.`});
+  return {head, diff, pct, reasons: out.sort((a, b) => b.w - a.w).map(x => x.t)};
+}
+function savingTips(months){
+  const tips = [];
+  // חנות זולה יותר למוצרים שנקנים הרבה
+  let pot = 0; const ex = [];
+  for (const k in S.learn){
+    const L = S.learn[k]; if (L.bought < 2) continue;
+    const m = byChain(pxForName(L.name).list), cs = Object.keys(m); if (cs.length < 2) continue;
+    const lp = L.prices && L.prices.length ? L.prices[L.prices.length-1] : null; if (!lp) continue;
+    const mn = Math.min(...cs.map(c => m[c].p)), cur = m[chainOf(lp.s)];
+    if (cur && cur.p - mn > 0.2){ const perMonth = (cur.p - mn) * (L.lastQty || 1) * (30 / (avgInterval(L) || 30)); pot += perMonth; ex.push({n: L.name, s: cs.find(c => m[c].p === mn), v: perMonth}); }
+  }
+  if (pot >= 5) tips.push(`אם תקנה כל מוצר בחנות הכי זולה שלו, אפשר לחסוך בערך <b>${money(pot)} בחודש</b>${ex.length ? ' – בעיקר ' + ex.sort((a, b) => b.v - a.v).slice(0, 3).map(x => `${esc(x.n)} (ב${esc(x.s)})`).join(', ') : ''}.`);
+  const last = months.slice(-3), trips = last.reduce((a, m) => a + m.trips, 0), tot = last.reduce((a, m) => a + m.total, 0);
+  if (trips >= 6 && tot / trips < 120) tips.push(`יש הרבה קניות קטנות (ממוצע ${money(tot / trips)} לקנייה). קנייה גדולה אחת בשבוע לפי רשימה בדרך כלל חוסכת קניות מיותרות.`);
+  const L3 = {}; last.forEach(m => { for (const c in m.cats) L3[c] = (L3[c] || 0) + m.cats[c]; });
+  const pr = Object.values(L3).reduce((a, b) => a + b, 0);
+  if (pr > 0){
+    const sn = (L3.snacks || 0) + (L3.drinks || 0);
+    if (sn / pr > 0.18) tips.push(`חטיפים ושתייה הם ${Math.round(sn / pr * 100)}% מהקניות (${money(sn)}). כאן בדרך כלל הכי קל לחסוך.`);
+    const topc = Object.entries(L3).sort((a, b) => b[1] - a[1])[0];
+    if (topc) tips.push(`המחלקה היקרה ביותר: ${CATMAP[topc[0]] ? CATMAP[topc[0]].name : 'שונות'} – ${Math.round(topc[1] / pr * 100)}% מההוצאה.`);
+  }
+  const up = [];
+  for (const k in S.learn){ const P = S.learn[k].prices; if (P && P.length >= 2){ const a = P[0].p, b = P[P.length-1].p; if (a > 0 && (b - a) / a >= 0.1) up.push(`${esc(S.learn[k].name)} (+${Math.round((b - a) / a * 100)}%)`); } }
+  if (up.length) tips.push(`מוצרים שהתייקרו אצלך: ${up.slice(0, 4).join(', ')}. כדאי לבדוק חלופה או מבצע.`);
+  const hs = months.slice(-12).reduce((a, m) => a + m.hol, 0), all = months.slice(-12).reduce((a, m) => a + m.total, 0);
+  if (hs > 0 && all > 0) tips.push(`קניות לחגים: ${money(hs)} (${Math.round(hs / all * 100)}% מההוצאה). רשימה לחג מראש עוזרת להימנע מקניות כפולות.`);
+  return tips;
+}
+let anaIdx = null;
+function smartBox(){
+  const months = monthsData();
+  if (!months.length) return '';
+  if (anaIdx == null || anaIdx >= months.length) anaIdx = months.length - 1;
+  const cur = months[anaIdx], prev = months[anaIdx - 1];
+  // גרף חודשים: רגיל + חג
+  const show = months.slice(-6), mx = Math.max(1, ...show.map(m => m.total)), bw = 320 / Math.max(show.length, 1);
+  const bars = show.map((m, i) => {
+    const x = 320 - (i + 1) * bw + bw * 0.18, w = bw * 0.64, hT = Math.round(m.total / mx * 92), hH = Math.round(m.hol / mx * 92);
+    const sel = m === cur;
+    return `<g data-mi="${months.indexOf(m)}" style="cursor:pointer"><rect x="${x}" y="${108 - hT}" width="${w}" height="${Math.max(hT - hH, m.total ? 2 : 0)}" rx="5" fill="${sel ? '#2e7d5b' : '#9fd0b6'}"/>
+      ${hH ? `<rect x="${x}" y="${108 - hH}" width="${w}" height="${hH}" rx="3" fill="${sel ? '#d98a1c' : '#f3c27a'}"/>` : ''}
+      <text class="bar-v" x="${x + w / 2}" y="${104 - hT}" text-anchor="middle">${Math.round(m.total)}</text>
+      <text class="bar-l" x="${x + w / 2}" y="124" text-anchor="middle">${esc(m.key.split(' ')[0])}</text></g>`;
+  }).join('');
+  let html = `<div class="sec-t">ניתוח חכם של ההוצאות</div>
+    <div class="box"><svg viewBox="0 0 320 130" width="100%" style="direction:ltr" id="anaChart">${bars}<line x1="0" x2="320" y1="108.5" y2="108.5" stroke="#e2e9e5"/></svg>
+    <div style="font-size:12px;color:#7a8a82;text-align:center">ירוק – קניות רגילות · כתום – קניות לחג · לחיצה על חודש לניתוח שלו</div></div>`;
+  if (prev){
+    const ex = explainMonths(cur, prev);
+    html += `<div class="box" style="margin-top:8px;line-height:1.7;font-size:14.5px"><b>${ex.head}</b>
+      ${ex.reasons.length ? `<ul style="margin:6px 0 0;padding-inline-start:20px">${ex.reasons.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}</div>`;
+  } else html += `<div class="box" style="margin-top:8px;font-size:14.5px">${esc(cur.key)}: ${money(cur.total)}. ההשוואה בין חודשים תתחיל מהחודש הבא.</div>`;
+  const tips = savingTips(months);
+  if (tips.length) html += `<div class="sec-t">איך לחסוך</div><div class="box" style="line-height:1.7;font-size:14.5px"><ul style="margin:0;padding-inline-start:20px">${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+  return html;
+}
+document.addEventListener('click', e => { const g = e.target.closest('#anaChart [data-mi]'); if (g){ anaIdx = +g.dataset.mi; renderStats(); } });
+
 /* ---------- חשבון ---------- */
 function computeStats(){
   const now = new Date(), tr = S.archive;
@@ -2121,7 +2262,8 @@ function computeStats(){
     const s = new Date(ws); s.setDate(ws.getDate() - i*7);
     const e = new Date(s); e.setDate(s.getDate() + 6);
     const sS = ymd(s), eS = ymd(e);
-    wk.push({label: pad(s.getDate())+'/'+pad(s.getMonth()+1), v: withT.filter(t => t.date >= sS && t.date <= eS).reduce((a,t) => a + t.total, 0)});
+    const wt = withT.filter(t => t.date >= sS && t.date <= eS);
+    wk.push({label: pad(s.getDate())+'/'+pad(s.getMonth()+1), v: wt.reduce((a,t) => a + t.total, 0), h: wt.filter(t => tripHoliday(t)).reduce((a,t) => a + t.total, 0)});
   }
   const gmonths = {}, hmonths = {};
   for (const t of tr){
@@ -2167,7 +2309,8 @@ function renderStats(){
   const mx = Math.max(1, ...st.wk.map(w => w.v)), bw = 320 / 8;
   const bars = st.wk.map((w, i) => {
     const h = Math.round((w.v / mx) * 95), x = 320 - (i+1)*bw + 7;
-    return `<rect x="${x}" y="${112-h}" width="${bw-14}" height="${Math.max(h, w.v?2:0)}" rx="5" fill="${i===7?'#2e7d5b':'#9fd0b6'}"/>
+    const hh = Math.round(((w.h || 0) / mx) * 95);
+    return `<rect x="${x}" y="${112-h}" width="${bw-14}" height="${Math.max(h, w.v?2:0)}" rx="5" fill="${i===7?'#2e7d5b':'#9fd0b6'}"/>${hh ? `<rect x="${x}" y="${112-hh}" width="${bw-14}" height="${hh}" rx="3" fill="#f3c27a"/>` : ''}
       <text class="bar-l" x="${x+(bw-14)/2}" y="128" text-anchor="middle">${w.label}</text>
       ${w.v ? `<text class="bar-v" x="${x+(bw-14)/2}" y="${108-h}" text-anchor="middle">${Math.round(w.v)}</text>` : ''}`;
   }).join('');
@@ -2181,6 +2324,7 @@ function renderStats(){
       <div class="stat"><div class="l">ממוצע לקנייה</div><div class="v">${money(st.avgTrip)}</div><div class="s">${st.trips} קניות בסך הכול</div></div>
       <div class="stat"><div class="l">סך הכול</div><div class="v">${money(st.total)}</div><div class="s">${st.missingTotals ? st.missingTotals+' קניות בלי סכום' : 'מכל הקניות'}</div></div>
     </div>
+    ${smartBox()}
     <div class="sec-t">8 השבועות האחרונים (₪)</div>
     <div class="box"><svg viewBox="0 0 320 134" width="100%" style="direction:ltr">${bars}<line x1="0" x2="320" y1="112.5" y2="112.5" stroke="#e2e9e5"/></svg></div>
     <div class="sec-t">לפי חודשים עבריים</div>
@@ -2200,13 +2344,15 @@ function buildAnalysis(){
   const st = computeStats();
   return {
     app: 'סל חכם – חי אפליקציות', version: VERSION, exported: new Date().toISOString(),
-    note: 'קובץ נתוני קניות של משק בית. נא לנתח: הוצאה שבועית/חודשית, מגמות, מחירים, מוצרים יקרים או תכופים, הצעות לחיסכון וייעול.',
+    note: 'קובץ נתוני קניות של משק בית. נא לנתח: הוצאה שבועית/חודשית, מגמות, מחירים, מוצרים יקרים או תכופים, השפעת החגים, הצעות לחיסכון וייעול.',
+    monthsAnalysis: (() => { const ms = monthsData(); return ms.map((m, i) => ({month: m.key, total: Math.round(m.total*100)/100, trips: m.trips, holidaySpending: Math.round(m.hol*100)/100, holidays: [...m.holNames], byDepartment: Object.fromEntries(Object.entries(m.cats).map(([c, v]) => [CATMAP[c] ? CATMAP[c].name : c, Math.round(v*100)/100])), explanation: i ? explainMonths(m, ms[i-1]).reasons.map(r => r.replace(/<[^>]+>/g, '')) : []})); })(),
+    savingTips: savingTips(monthsData()).map(t => t.replace(/<[^>]+>/g, '')),
     currency: 'ILS',
     summary: {trips: st.trips, totalSpent: st.total, avgPerTrip: Math.round(st.avgTrip*100)/100, avgPerWeek: Math.round(st.avgWeek*100)/100, tripsPerWeek: Math.round(st.tripsPerWeek*100)/100, tripsWithoutTotal: st.missingTotals},
     byHebrewMonth: st.hmonths, byGregorianMonth: st.gmonths, last8Weeks: st.wk,
     topItems: st.top.map(t => ({name: t.name, department: t.cat, timesBought: t.bought, everyDays: t.every ? Math.round(t.every*10)/10 : null, lastPrice: t.price})),
     priceHistory: Object.values(S.learn).filter(L => L.prices && L.prices.length).map(L => ({name: L.name, prices: L.prices})),
-    trips: S.archive.map(t => ({date: t.date, hebrewDate: t.heb || hebDate(fromYmd(t.date)), weekday: DAYS[fromYmd(t.date).getDay()], store: t.store || null, total: t.total,
+    trips: S.archive.map(t => ({date: t.date, holiday: tripHoliday(t) || null, hebrewDate: t.heb || hebDate(fromYmd(t.date)), weekday: DAYS[fromYmd(t.date).getDay()], store: t.store || null, total: t.total,
       items: t.items.map(i => ({name: i.name, qty: i.qty, unit: i.unit || null, department: CATMAP[i.cat]?.name || 'שונות', price: i.price ?? null, barcode: i.barcode || null})),
       receipt: t.receipt || null}))
   };
