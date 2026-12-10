@@ -93,7 +93,12 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#fff;display:fl
 nav button{flex:1;border:0;background:none;padding:8px 0 7px;font:inherit;font-size:12px;color:#7a8a82;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav button.on{color:#2e7d5b;font-weight:700}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:50;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;animation:up .22s}
+.sheet{position:relative;background:#fff;width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom));max-height:calc(100vh - 30px);max-height:calc(100dvh - 30px - env(safe-area-inset-top));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;animation:up .22s}
+.sheet>h3:first-of-type,.sheet>.sb-pad{padding-inline-start:46px;min-height:36px;display:flex;align-items:center}
+.sback{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:12px;border:0;background:#eef4f0;color:#1f5c42;display:grid;place-items:center;z-index:3}
+.sheet .btns{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));background:#fff;padding:10px 0 calc(12px + env(safe-area-inset-bottom));margin-bottom:calc(-14px - env(safe-area-inset-bottom));z-index:2;box-shadow:0 -10px 12px -10px rgba(0,0,0,.12)}
+.hback{background:rgba(255,255,255,.18);border:0;color:#fff;width:40px;height:40px;border-radius:12px;display:none;place-items:center;flex:none}
+.hback.on{display:grid}
 @keyframes up{from{transform:translateY(40px);opacity:.5}}
 .sheet h3{margin:0 0 10px;font-size:19px}
 .sheet p{line-height:1.65;color:#41524a;margin:8px 0}
@@ -267,6 +272,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 </head>
 <body>
 <header>
+  <button class="hback" id="hBack" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   <div>
     <h1>סל חכם</h1>
     <div class="sub" id="hdate"></div>
@@ -328,11 +334,12 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.3';
+const VERSION = '2.4';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'חץ חזרה בכל מסך ובכל חלון, וכפתור "אחורה" של הטלפון חוזר לדף הקודם',
   '"הקבלות שלי" בלשונית לוח – כל הקבלות שסרקתם, עם הצילום, השורות והסכום',
   'שליחה וחלוקה לפי מחלקות – למשל כל הירקות לדניאל',
   'דיבור משופר: אומרים מוצר, הפסקה קטנה, ואז את הבא – כל מוצר נכנס בשורה משלו',
@@ -2112,7 +2119,7 @@ function checkIncoming(){
   const h = location.hash;
   if (!h.startsWith('#list=')) return;
   let d; try { d = JSON.parse(b64dec(h.slice(6))); } catch(_) { return; }
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState({v: 'list'}, '', location.pathname + location.search);
   const items = (d.i || []).map(a => ({name: a[0], qty: a[1], unit: a[2] || '', cat: a[3]}));
   if (!items.length) return;
   modal(`<h3>קיבלת רשימת קניות${d.f ? ' מ' + esc(d.f) : ''}</h3>
@@ -2780,15 +2787,28 @@ $('#camBtn').addEventListener('click', () => {
 });
 
 /* ---------- חלון וטוסט ---------- */
+let modalPushed = false, ignorePop = false;
+const BACK_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
 function modal(html, init){
-  closeModal();
+  const old = $('#ov'); if (old) old.remove();
   const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'ov';
-  ov.innerHTML = `<div class="sheet">${html}</div>`;
+  ov.innerHTML = `<div class="sheet"><button class="sback" data-close aria-label="חזרה">${BACK_SVG}</button>${html}</div>`;
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-close]')) closeModal(); });
   document.body.appendChild(ov);
+  if (!modalPushed){ modalPushed = true; try { history.pushState({v: curView, m: 1}, ''); } catch(_){} }
   if (init) init(ov.querySelector('.sheet'));
 }
-function closeModal(){ const o = $('#ov'); if (o) o.remove(); }
+function closeModal(){
+  const o = $('#ov'); if (o) o.remove();
+  // אם לא נפתח מיד חלון אחר – מורידים את הרשומה מהיסטוריית החזרה
+  setTimeout(() => { if (!$('#ov') && modalPushed){ modalPushed = false; ignorePop = true; try { history.back(); } catch(_){ ignorePop = false; } } }, 60);
+}
+window.addEventListener('popstate', e => {
+  if (ignorePop){ ignorePop = false; return; }
+  const cam = $('#cam'); if (cam){ const x = cam.querySelector('#camX'); if (x) x.click(); return; }
+  const o = $('#ov'); if (o){ o.remove(); modalPushed = false; return; }
+  switchView((e.state && e.state.v) || 'list', true);
+});
 let toastT = null;
 function toast(msg, btn, fn){
   const t = $('#toast'); $('#toastTx').textContent = msg;
@@ -2800,13 +2820,17 @@ $('#toastBtn').addEventListener('click', () => { $('#toast').classList.remove('o
 
 /* ---------- ניווט ---------- */
 let curView = 'list';
-function switchView(v){
+function switchView(v, fromPop){
+  if (!fromPop && v !== curView){ try { history.pushState({v}, ''); } catch(_){} }
   curView = v;
+  $('#hBack').classList.toggle('on', v !== 'list');
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderAll(); window.scrollTo(0, 0);
 }
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchView(b.dataset.v); });
+$('#hBack').addEventListener('click', () => { if (history.state && history.state.v && history.length > 1) history.back(); else switchView('list'); });
+try { history.replaceState({v: 'list'}, ''); } catch(_){}
 function renderAll(){
   if (curView === 'list'){ renderList(); renderChips(); }
   if (curView === 'arch'){ renderCalendar(); renderArchive(); }
