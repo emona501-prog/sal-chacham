@@ -267,6 +267,16 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 .rimgs{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto;border-radius:12px;border:1px solid #e2e9e5;background:#f7f7f4;padding:4px}
 .rimgs img{width:100%;border-radius:8px;cursor:zoom-in}
 .rimgs img.big{width:220%;max-width:none;cursor:zoom-out}
+.mrow{display:flex;gap:6px;margin-bottom:8px}
+.mrow button{flex:1;border:1.5px solid #d5e3db;background:#fff;border-radius:12px;padding:8px 6px;font:inherit;font-size:13.5px;font-weight:700;color:#5b6b63}
+.mrow button.on{background:#2e7d5b;border-color:#2e7d5b;color:#fff}
+.mrow button[data-m=memo].on{background:#b8620f;border-color:#b8620f}
+body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
+.memo-card{background:#fff8ec;border:1px solid #f0cf94;border-radius:16px;padding:10px 12px;margin-top:12px}
+.memo-card h4{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;align-items:center;color:#7a4b00}
+.memo-card .mm{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #f0d9ae;font-size:15.5px}
+.memo-card .mm:last-of-type{border-bottom:0}
+.memo-card .mm span{flex:1}.memo-card .mm small{color:#9a7a3a}
 .whatsnew li{margin:6px 0;line-height:1.55}
 </style>
 </head>
@@ -285,6 +295,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <main>
   <section class="view on" id="v-list">
+    <div class="mrow" id="mrow"><button data-m="list" class="on">לרשימת הקניות</button><button data-m="memo">למזכר – לא לשכוח <span id="memoN"></span></button></div>
     <div class="composer">
       <textarea id="inp" rows="1" placeholder="מה צריך לקנות?" enterkeyhint="done"></textarea>
       <button class="ibtn" id="camBtn" aria-label="צילום רשימה בכתב יד">
@@ -299,6 +310,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
     </div>
     <div class="preview" id="preview"></div>
     <div id="chips"></div>
+    <div id="memoBox"></div>
     <div id="banner"></div>
     <div class="toolbar" id="toolbar"></div>
     <div id="list"></div>
@@ -334,11 +346,13 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.4';
+const VERSION = '2.5';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מזכר "לא לשכוח" – מוצר שעומד להיגמר נשמר בצד, וכשמתחילים רשימה הוא קופץ ומזכיר',
+  'חודש החשבון לפי תאריך שאתם בוחרים (למשל מה-1 עד ה-1) או לפי חודש עברי',
   'חץ חזרה בכל מסך ובכל חלון, וכפתור "אחורה" של הטלפון חוזר לדף הקודם',
   '"הקבלות שלי" בלשונית לוח – כל הקבלות שסרקתם, עם הצילום, השורות והסכום',
   'שליחה וחלוקה לפי מחלקות – למשל כל הירקות לדניאל',
@@ -426,7 +440,7 @@ const NUMW = {'אחד':1,'אחת':1,'שניים':2,'שתיים':2,'שני':2,'ש
 const UNITS = new Set(['קילו','ק"ג','קג','ק״ג','קילוגרם','גרם','גר','ג\'','ליטר','ליטרים','ל\'','מ"ל','חבילה','חבילות','חב\'','בקבוק','בקבוקים','קרטון','קרטונים','מגש','מגשים','שקית','שקיות','יחידות','יחידה','יח\'','זוג','זוגות','קופסה','קופסאות','קופסא','פחית','פחיות','מארז','מארזים','שישייה','שישיות','חפיסה','חפיסות','צנצנת','צנצנות','גליל','גלילים','ראש','ראשים','צרור','צרורות','ארגז','ארגזים']);
 
 /* ---------- אחסון + גיבוי ---------- */
-function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-3.5-flash',priceAlert:true,alertPct:5},px:{},curStore:'',seenVersion:'',lastFileBackup:0}}
+function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-3.5-flash',priceAlert:true,alertPct:5,monthMode:'greg',cycleDay:1},px:{},memo:[],curStore:'',seenVersion:'',lastFileBackup:0}}
 let S, imgCache = {};
 function readLS(){ try { const j = JSON.parse(localStorage.getItem(LS)); return j && typeof j === 'object' && Array.isArray(j.list) ? j : null; } catch(e) { return null; } }
 function setState(obj){
@@ -904,12 +918,57 @@ function askFresh(ids){
     });
   });
 }
+/* ---------- מזכר: מוצרים שלא לשכוח לקנייה הבאה ---------- */
+let memoMode = false;
+function setMemoMode(on){
+  memoMode = !!on; document.body.classList.toggle('memo', memoMode);
+  document.querySelectorAll('#mrow button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'memo') === memoMode));
+  $('#inp').placeholder = memoMode ? 'מה לזכור לקנייה הבאה? (למשל: שמן נגמר בקרוב)' : 'מה צריך לקנות?';
+}
+function addMemo(parsed){
+  S.memo = S.memo || [];
+  const snap = JSON.stringify(S.memo); let n = 0;
+  for (const p of parsed){
+    const name = norm(p.name); if (!name) continue;
+    const ex = S.memo.find(m => key(m.name) === key(name));
+    if (ex){ if (p.qty != null){ ex.qty = p.qty; ex.unit = p.unit || ''; } }
+    else S.memo.push({id: uid(), name, qty: p.qty ?? null, unit: p.unit || '', cat: categorize(name), t: Date.now()});
+    n++;
+  }
+  save(); renderAll();
+  toast(n === 1 ? `"${parsed[0].name}" נשמר במזכר` : `${n} מוצרים נשמרו במזכר`, 'ביטול', () => { S.memo = JSON.parse(snap); save(); renderAll(); });
+}
+function memoToList(ids){
+  const sel = (S.memo || []).filter(m => !ids || ids.includes(m.id));
+  if (!sel.length) return;
+  S.memo = (S.memo || []).filter(m => !sel.includes(m));
+  addItems(sel.map(m => ({name: m.name, qty: m.qty, unit: m.unit, cat: m.cat})), {noAsk: true});
+}
+function memoAge(t){ const d = Math.round((Date.now() - t) / 864e5); return d <= 0 ? 'היום' : d === 1 ? 'אתמול' : `לפני ${d} ימים`; }
+function renderMemoCard(){
+  const m = S.memo || [], n = $('#memoN'); if (n) n.textContent = m.length ? `(${m.length})` : '';
+  const box = $('#memoBox'); if (!box) return;
+  if (!m.length){ box.innerHTML = memoMode ? '<div class="memo-card" style="font-size:14px;color:#7a4b00">המזכר ריק. כותבים או אומרים כאן מוצר שעומד להיגמר – והוא יחכה לקנייה הבאה.</div>' : ''; return; }
+  box.innerHTML = `<div class="memo-card"><h4><span>במזכר – לא לשכוח (${m.length})</span><button class="mbtn" id="memoAll">הכול לרשימה</button></h4>
+    ${m.map(x => `<div class="mm"><span>${esc(x.name)}${qtyLabel(x) ? ' <small>' + esc(qtyLabel(x)) + '</small>' : ''} <small>· ${memoAge(x.t)}</small></span><button class="mbtn x" data-mdel="${x.id}">✕</button><button class="mbtn" data-mgo="${x.id}">לרשימה</button></div>`).join('')}</div>`;
+}
+function memoPopup(){
+  const m = S.memo || []; if (!m.length) return;
+  modal(`<h3>לא לשכוח!</h3><p style="margin-top:0">שמרת במזכר ${m.length === 1 ? 'מוצר' : m.length + ' מוצרים'} לקנייה הבאה:</p>
+    <div class="selist">${m.map(x => `<label><input type="checkbox" value="${x.id}" checked>${esc(x.name)} <small style="color:#7a8a82">${esc(qtyLabel(x))} · ${memoAge(x.t)}</small></label>`).join('')}</div>
+    <div class="btns"><button class="btn" data-close>אחר כך</button><button class="btn p" id="mpGo">להעביר לרשימה</button></div>`, sh => {
+    sh.querySelector('#mpGo').onclick = () => { const ids = [...sh.querySelectorAll('input:checked')].map(x => x.value); closeModal(); memoToList(ids); };
+  });
+}
 function addFromInput(){
   const inp = $('#inp');
   const parsed = parseText(inp.value);
   if (!parsed.length) { inp.focus(); return; }
-  addItems(parsed);
+  const wasEmpty = !S.list.some(i => i.st === 'open');
+  if (memoMode) addMemo(parsed); else addItems(parsed);
   inp.value = ''; autoGrow(); updatePreview();
+  // מתחילים רשימה חדשה – מזכירים את מה שבמזכר
+  if (!memoMode && wasEmpty && (S.memo || []).length) setTimeout(memoPopup, 500);
 }
 function markBought(id, how, scr){
   const it = S.list.find(i => i.id === id); if (!it) return;
@@ -1224,6 +1283,12 @@ function autoGrow(){ const t = $('#inp'); t.style.height = 'auto'; t.style.heigh
 $('#inp').addEventListener('input', () => { autoGrow(); updatePreview(); });
 $('#inp').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); addFromInput(); } });
 $('#addBtn').addEventListener('click', addFromInput);
+$('#mrow').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; setMemoMode(b.dataset.m === 'memo'); renderMemoCard(); $('#inp').focus(); });
+$('#memoBox').addEventListener('click', e => {
+  if (e.target.closest('#memoAll')) return memoToList();
+  const g = e.target.closest('[data-mgo]'); if (g) return memoToList([g.dataset.mgo]);
+  const d = e.target.closest('[data-mdel]'); if (d){ const snap = JSON.stringify(S.memo); S.memo = S.memo.filter(m => m.id !== d.dataset.mdel); save(); renderMemoCard(); toast('נמחק מהמזכר', 'ביטול', () => { S.memo = JSON.parse(snap); save(); renderMemoCard(); }); }
+});
 
 /* ---------- עגלה וסיום קנייה ---------- */
 function cartItems(){ return S.list.filter(i => i.st !== 'open'); }
@@ -2293,11 +2358,12 @@ function openProduct(k){
     <label class="f">שם</label><input class="in" id="ppName" value="${esc(L.name)}">
     <label class="f">מחלקה</label>
     <div class="catgrid" id="ppCats">${CATS.map(c => `<button data-c="${c.id}" class="${c.id === cat ? 'on' : ''}"><span class="dot" style="background:${c.color}"></span>${c.name}</button>`).join('')}</div>
-    <div class="btns"><button class="btn r" id="ppDel">מחיקה מהמאגר</button><button class="btn" id="ppAdd">הוספה לרשימה</button><button class="btn p" id="ppSave">שמירה</button></div>`, sh => {
+    <div class="btns"><button class="btn r" id="ppDel">מחיקה מהמאגר</button><button class="btn" id="ppMemo" style="background:#fff3dc;color:#7a4b00">למזכר</button><button class="btn" id="ppAdd">הוספה לרשימה</button><button class="btn p" id="ppSave">שמירה</button></div>`, sh => {
     sh.querySelector('#ppImp').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; impSel = b.dataset.i; sh.querySelectorAll('#ppImp button').forEach(x => x.classList.toggle('on', x === b)); };
     sh.querySelector('#ppCats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; sh.querySelectorAll('#ppCats button').forEach(x => x.classList.toggle('on', x === b)); };
     sh.querySelector('#ppImgB').onclick = async () => { const f = await pickImage(); if (!f) return; try { newImg = await fileToDataURL(f, 480, 0.8); rmImg = false; sh.querySelector('#ppImg').innerHTML = `<img src="${newImg}">`; } catch(_) {} };
     const x = sh.querySelector('#ppImgX'); if (x) x.onclick = () => { rmImg = true; newImg = null; sh.querySelector('#ppImg').innerHTML = '<div class="ph">אין תמונה</div>'; };
+    sh.querySelector('#ppMemo').onclick = () => { closeModal(); addMemo([{name: L.name, qty: null, unit: ''}]); };
     sh.querySelector('#ppAdd').onclick = () => { closeModal(); addItems([{name: L.name, qty: L.lastQty ?? null, unit: L.lastUnit || '', cat: L.cat}], {noAsk: true}); };
     sh.querySelector('#ppDel').onclick = () => { if (!confirm(`למחוק את "${L.name}" מהמאגר? (הקניות בארכיון לא נמחקות)`)) return; delete S.learn[k]; save(); closeModal(); renderAll(); };
     sh.querySelector('#ppSave').onclick = async () => {
@@ -2377,12 +2443,22 @@ function tripPriced(t){
   const src = t.receipt && t.receipt.length ? t.receipt : t.items;
   return src.filter(i => i.price != null && !/^הנחה/.test(i.name || '')).map(i => ({name: i.name, k: key(i.name), cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), qty: i.qty || 1, price: i.price, unit: i.unitPrice ?? i.price / (i.qty || 1)}));
 }
+// חודש החשבון: לפי יום שנבחר (למשל מה-1 עד ה-1, או מה-10 עד ה-10), או לפי חודש עברי
+function cycleOf(d){
+  if (S.settings.monthMode === 'heb'){ const k = hebMonthKey(d); return {key: k, label: k.split(' ')[0]}; }
+  const D = Math.min(28, Math.max(1, +S.settings.cycleDay || 1));
+  const st = d.getDate() >= D ? new Date(d.getFullYear(), d.getMonth(), D) : new Date(d.getFullYear(), d.getMonth() - 1, D);
+  const en = new Date(st.getFullYear(), st.getMonth() + 1, D - 1);
+  if (D === 1) return {key: GMONTHS[st.getMonth()] + ' ' + st.getFullYear(), label: GMONTHS[st.getMonth()], start: st, end: en};
+  const f = x => x.getDate() + '/' + (x.getMonth() + 1);
+  return {key: f(st) + '–' + f(en) + ' ' + en.getFullYear(), label: f(st), start: st, end: en};
+}
 function monthsData(){
   const months = [], byKey = {};
   for (const t of S.archive){
-    const mk = hebMonthKey(fromYmd(t.date));
+    const cy = cycleOf(fromYmd(t.date)), mk = cy.key;
     let M = byKey[mk];
-    if (!M){ M = byKey[mk] = {key: mk, first: t.date, total: 0, trips: 0, hol: 0, holNames: new Set(), cats: {}, prods: {}, priced: 0, noTotal: 0}; months.push(M); }
+    if (!M){ M = byKey[mk] = {key: mk, label: cy.label, first: t.date, total: 0, trips: 0, hol: 0, holNames: new Set(), cats: {}, prods: {}, priced: 0, noTotal: 0}; months.push(M); }
     M.trips++; if (t.total == null) M.noTotal++;
     const tot = t.total || 0; M.total += tot;
     const h = tripHoliday(t); if (h){ M.hol += tot; M.holNames.add(h); }
@@ -2478,9 +2554,9 @@ function smartBox(){
     return `<g data-mi="${months.indexOf(m)}" style="cursor:pointer"><rect x="${x}" y="${108 - hT}" width="${w}" height="${Math.max(hT - hH, m.total ? 2 : 0)}" rx="5" fill="${sel ? '#2e7d5b' : '#9fd0b6'}"/>
       ${hH ? `<rect x="${x}" y="${108 - hH}" width="${w}" height="${hH}" rx="3" fill="${sel ? '#d98a1c' : '#f3c27a'}"/>` : ''}
       <text class="bar-v" x="${x + w / 2}" y="${104 - hT}" text-anchor="middle">${Math.round(m.total)}</text>
-      <text class="bar-l" x="${x + w / 2}" y="124" text-anchor="middle">${esc(m.key.split(' ')[0])}</text></g>`;
+      <text class="bar-l" x="${x + w / 2}" y="124" text-anchor="middle">${esc(m.label || m.key.split(' ')[0])}</text></g>`;
   }).join('');
-  let html = `<div class="sec-t">ניתוח חכם של ההוצאות</div>
+  let html = `<div class="sec-t">ניתוח חכם של ההוצאות <small style="font-weight:500;color:#7a8a82;font-size:12.5px">(${S.settings.monthMode === 'heb' ? 'לפי חודשים עבריים' : 'חודש מה-' + (S.settings.cycleDay || 1) + ' עד ה-' + (S.settings.cycleDay || 1)})</small></div>
     <div class="box"><svg viewBox="0 0 320 130" width="100%" style="direction:ltr" id="anaChart">${bars}<line x1="0" x2="320" y1="108.5" y2="108.5" stroke="#e2e9e5"/></svg>
     <div style="font-size:12px;color:#7a8a82;text-align:center">ירוק – קניות רגילות · כתום – קניות לחג · לחיצה על חודש לניתוח שלו</div></div>`;
   if (prev){
@@ -2501,8 +2577,8 @@ function computeStats(){
   const total = withT.reduce((s,t) => s + t.total, 0);
   const ws = new Date(now); ws.setDate(now.getDate() - now.getDay()); const wsS = ymd(ws);
   const week = withT.filter(t => t.date >= wsS).reduce((s,t) => s + t.total, 0);
-  const gm = ymd(now).slice(0,7);
-  const month = withT.filter(t => t.date.startsWith(gm)).reduce((s,t) => s + t.total, 0);
+  const cyc = cycleOf(now);
+  const month = withT.filter(t => cycleOf(fromYmd(t.date)).key === cyc.key).reduce((s,t) => s + t.total, 0);
   const hmk = hebMonthKey(now);
   const hmonth = withT.filter(t => hebMonthKey(fromYmd(t.date)) === hmk).reduce((s,t) => s + t.total, 0);
   let weeks = 1;
@@ -2523,7 +2599,7 @@ function computeStats(){
   }
   const top = Object.values(S.learn).filter(L => L.bought > 0).sort((a,b) => b.bought - a.bought).slice(0, 15)
     .map(L => ({name: L.name, cat: CATMAP[L.cat]?.name || 'שונות', bought: L.bought, every: avgInterval(L), price: L.prices && L.prices.length ? L.prices[L.prices.length-1].p : null}));
-  return {total, week, month, hmonth, hmk, avgWeek, avgTrip, tripsPerWeek, trips: tr.length, wk, gmonths, hmonths, top, missingTotals: tr.length - withT.length};
+  return {cyc, total, week, month, hmonth, hmk, avgWeek, avgTrip, tripsPerWeek, trips: tr.length, wk, gmonths, hmonths, top, missingTotals: tr.length - withT.length};
 }
 function priceCompareBox(){
   const prods = [];
@@ -2570,7 +2646,7 @@ function renderStats(){
     <div class="stat-grid">
       <div class="stat"><div class="l">השבוע</div><div class="v">${money(st.week)}</div><div class="s">מיום ראשון</div></div>
       <div class="stat"><div class="l">${esc(st.hmk)}</div><div class="v">${money(st.hmonth)}</div><div class="s">חודש עברי</div></div>
-      <div class="stat"><div class="l">${GMONTHS[now.getMonth()]}</div><div class="v">${money(st.month)}</div><div class="s">חודש לועזי</div></div>
+      <div class="stat"><div class="l">חודש החשבון</div><div class="v">${money(st.month)}</div><div class="s">${S.settings.monthMode === 'heb' ? 'לפי חודש עברי' : st.cyc.start ? (st.cyc.start.getDate() + '/' + (st.cyc.start.getMonth() + 1) + ' עד ' + st.cyc.end.getDate() + '/' + (st.cyc.end.getMonth() + 1)) : ''}</div></div>
       <div class="stat"><div class="l">ממוצע לשבוע</div><div class="v">${money(st.avgWeek)}</div><div class="s">${fmtN(Math.round(st.tripsPerWeek*10)/10)} קניות בשבוע</div></div>
       <div class="stat"><div class="l">ממוצע לקנייה</div><div class="v">${money(st.avgTrip)}</div><div class="s">${st.trips} קניות בסך הכול</div></div>
       <div class="stat"><div class="l">סך הכול</div><div class="v">${money(st.total)}</div><div class="s">${st.missingTotals ? st.missingTotals+' קניות בלי סכום' : 'מכל הקניות'}</div></div>
@@ -2638,6 +2714,12 @@ async function renderSettings(){
       <div class="set-row"><div class="tx">הוספה אוטומטית אחרי דיבור<small>כבוי = הטקסט נכנס לשורה ואפשר לתקן לפני הוספה</small></div><label class="sw"><input type="checkbox" id="sVoice" ${s.voiceAuto?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">השם שלי<small>מופיע כששולחים רשימה למישהו</small></div><input class="in" id="sName" style="width:140px;font-size:15px;padding:8px" value="${esc(s.myName)}"></div>
     </div>
+    <div class="sec-t">חודש החשבון</div>
+    <div class="set">
+      <div class="set-row" style="display:block"><div class="tx">איך לספור את ההוצאה החודשית?
+        <div class="seg" id="segMonth"><button data-v="greg" class="${s.monthMode !== 'heb' ? 'on' : ''}">לפי תאריך שאני בוחר</button><button data-v="heb" class="${s.monthMode === 'heb' ? 'on' : ''}">לפי חודש עברי</button></div></div></div>
+      ${s.monthMode !== 'heb' ? `<div class="set-row"><div class="tx">החודש מתחיל ב־<small>למשל 1 = מה-1 עד ה-1, או 10 = מה-10 עד ה-10 (לפי יום המשכורת)</small></div><select class="in" id="sCycle" style="width:90px;font-size:16px;padding:8px">${Array.from({length: 28}, (_, i) => `<option value="${i+1}" ${(+s.cycleDay || 1) === i+1 ? 'selected' : ''}>${i+1}</option>`).join('')}</select></div>` : ''}
+    </div>
     <div class="sec-t">השוואת מחירים</div>
     <div class="set">
       <div class="set-row"><div class="tx">התראה בזמן קנייה<small>כשמסמנים שקניתם מוצר שזול יותר בחנות אחרת (צריך לבחור "איפה קונים" ברשימה)</small></div><label class="sw"><input type="checkbox" id="sAlert" ${s.priceAlert?'checked':''}><span></span></label></div>
@@ -2665,6 +2747,8 @@ async function renderSettings(){
   $('#sVoice').onchange = e => { S.settings.voiceAuto = e.target.checked; save(); };
   $('#sCont').onchange = e => { S.settings.voiceCont = e.target.checked; save(); };
   $('#sName').onchange = e => { S.settings.myName = norm(e.target.value); save(); };
+  $('#segMonth').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.monthMode = b.dataset.v; save(); renderSettings(); };
+  const sc = $('#sCycle'); if (sc) sc.onchange = e => { S.settings.cycleDay = +e.target.value; save(); toast('החודש יחושב מה-' + e.target.value + ' עד ה-' + e.target.value); };
   $('#sAlert').onchange = e => { S.settings.priceAlert = e.target.checked; save(); };
   $('#sPct').onchange = e => { const v = parseFloat(e.target.value); S.settings.alertPct = isNaN(v) ? 5 : Math.max(0, v); save(); };
   $('#sKey').onchange = e => { S.settings.aiKey = e.target.value.trim(); save(); toast(S.settings.aiKey ? 'המפתח נשמר' : 'המפתח הוסר'); };
@@ -2832,7 +2916,7 @@ document.querySelector('nav').addEventListener('click', e => { const b = e.targe
 $('#hBack').addEventListener('click', () => { if (history.state && history.state.v && history.length > 1) history.back(); else switchView('list'); });
 try { history.replaceState({v: 'list'}, ''); } catch(_){}
 function renderAll(){
-  if (curView === 'list'){ renderList(); renderChips(); }
+  if (curView === 'list'){ renderList(); renderChips(); renderMemoCard(); }
   if (curView === 'arch'){ renderCalendar(); renderArchive(); }
   if (curView === 'prod') renderProducts();
   if (curView === 'stats') renderStats();
@@ -2865,6 +2949,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     if (hadData) modal(`<h3>מה חדש בסל חכם ${VERSION}</h3><ul class="whatsnew">${WHATSNEW.map(w => `<li>${w}</li>`).join('')}</ul><div class="btns"><button class="btn p" data-close>מעולה</button></div>`);
   }
   checkIncoming();
+  if ((S.memo || []).length && !$('#ov') && !location.hash) setTimeout(() => { if (!$('#ov')) memoPopup(); }, 900);
 })();
 </script>
 </body>
