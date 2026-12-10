@@ -1921,7 +1921,7 @@ function openSplit(){
       return `<div class="tear" style="animation-delay:${pi * 0.12}s"><div class="paper" style="clip-path:${tornClip(n + pi, pi > 0, true)}">
         <div class="ph" style="color:${PCOL[pi % PCOL.length]}">${esc(pi === 0 ? 'החלק שלי' : n)} <small>(${its.length})</small></div>
         ${its.map(i => `<div class="pl">${esc(i.name)}${qtyLabel(i) ? ` <span>${esc(qtyLabel(i))}</span>` : ''}</div>`).join('')}
-        ${pi > 0 ? `<div class="pact"><button class="mbtn" data-send="${pi}" data-how="link">שליחה בוואטסאפ</button><button class="mbtn" data-send="${pi}" data-how="img">תמונה</button></div>` : ''}</div></div>`;
+        ${pi > 0 ? `<div class="pact"><button class="mbtn" data-send="${pi}" data-how="link" style="background:#25a35a;color:#fff">שליחה ל${esc(n)} בוואטסאפ</button><button class="mbtn" data-send="${pi}" data-how="img">כתמונה</button></div>` : ''}</div></div>`;
     }).join('');
   };
   modal(`<h3>חלוקת הרשימה</h3>
