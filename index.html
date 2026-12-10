@@ -203,6 +203,33 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 .rcheck{border-radius:12px;padding:9px 11px;font-size:13.5px;line-height:1.6;margin-bottom:8px}
 .rcheck.ok{background:#e8f5ee;color:#1f5c42}.rcheck.mid{background:#fff4e0;color:#7a4b00}
 .rcheck .link-btn{padding:4px 9px;font-size:12.5px;margin-inline-start:4px}
+.miss{background:#fff;border-radius:16px;box-shadow:0 1px 6px rgba(0,0,0,.06);padding:10px 12px;margin-top:12px;border-inline-start:4px solid #efb45c}
+.miss h4{margin:0 0 4px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.miss .mi{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f3f1}
+.miss .mi:last-of-type{border-bottom:0}
+.miss .mi .tx{flex:1;font-size:15.5px}.miss .mi small{display:block;font-size:12px;color:#7a8a82}
+.lvl{width:10px;height:10px;border-radius:50%;flex:none}.lvl3{background:#d9534f}.lvl2{background:#ef8a2a}.lvl1{background:#e0b40e}
+.mbtn{border:0;border-radius:10px;padding:6px 10px;font:inherit;font-size:13.5px;font-weight:700;background:#eef4f0;color:#1f5c42}
+.mbtn.x{background:#f3f3f3;color:#8a8a8a}
+.cal{background:#fff;border-radius:16px;box-shadow:0 1px 6px rgba(0,0,0,.05);padding:10px 8px;margin-bottom:12px}
+.cal-h{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px}
+.cal-h b{font-size:16px;display:block}.cal-h small{color:#7a8a82;font-size:12.5px}
+.cal-h button{border:0;background:#eef4f0;color:#1f5c42;width:38px;height:38px;border-radius:12px;font-size:20px}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-g .wd{text-align:center;font-size:11.5px;color:#7a8a82;padding:2px 0 4px;font-weight:700}
+.cd2{min-height:60px;border-radius:10px;background:#f7faf8;padding:3px 3px 2px;display:flex;flex-direction:column;align-items:center;font-size:11px;position:relative;border:1.5px solid transparent}
+.cd2.out{opacity:.35}.cd2.sh{background:#eef3fb}.cd2.today{border-color:#2e7d5b}
+.cd2 .hd{font-weight:800;font-size:13px;color:#26372e}.cd2 .gd{font-size:10px;color:#8a9a92}
+.cd2 .hol{font-size:9.5px;color:#8e3b46;font-weight:700;line-height:1.15;text-align:center;margin-top:1px}
+.cd2 .amt{margin-top:auto;font-size:9.5px;font-weight:800;color:#fff;background:#2e7d5b;border-radius:6px;padding:0 4px}
+.cal-sum{font-size:13.5px;color:#41524a;text-align:center;margin-top:8px}
+.prow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #eef2ef;background:#fff}
+.prow:last-child{border-bottom:0}
+.prow .tx{flex:1;min-width:0}.prow .tx b{font-size:15.5px;font-weight:600}
+.prow .tx small{display:block;font-size:12px;color:#7a8a82;margin-top:2px;line-height:1.45}
+.ptag{font-size:11px;font-weight:700;border-radius:7px;padding:2px 7px;white-space:nowrap}
+.ptag.must{background:#fdecea;color:#c0392b}.ptag.l3{background:#fdecea;color:#c0392b}.ptag.l2{background:#fff1e3;color:#b8620f}.ptag.l1{background:#fff8dc;color:#8a6d00}
+.pthumb{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:none;background:#f3f6f4;border:1px solid #e2e9e5}
 .whatsnew li{margin:6px 0;line-height:1.55}
 </style>
 </head>
@@ -238,7 +265,8 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
     <div class="toolbar" id="toolbar"></div>
     <div id="list"></div>
   </section>
-  <section class="view" id="v-arch"></section>
+  <section class="view" id="v-prod"></section>
+  <section class="view" id="v-arch"><div id="calBox"></div><div id="archBody"></div></section>
   <section class="view" id="v-stats"></section>
   <section class="view" id="v-set"></section>
 </main>
@@ -251,8 +279,10 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 <nav>
   <button class="on" data-v="list">
     <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg>רשימה</button>
+  <button data-v="prod">
+    <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>מוצרים</button>
   <button data-v="arch">
-    <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg>ארכיון</button>
+    <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="15" r="1.2" fill="currentColor"/></svg>לוח</button>
   <button data-v="stats">
     <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6M2 20h20"/></svg>חשבון</button>
   <button data-v="set">
@@ -266,11 +296,16 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.8';
+const VERSION = '1.9';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מאגר "המוצרים שלי" – כל מוצר שקניתם: תמונה, מחירים, כמה פעמים ובאיזה קצב',
+  'המערכת לומדת את הדחיפות של כל מוצר ומזכירה מה כנראה חסר בבית',
+  'אפשר לסמן מוצר כחיוני / רגיל / לפעמים',
+  'לוח שנה עברי ולועזי עם חגים, צומות וראשי חודשים, והקניות של כל יום',
+  'תזכורת לפני חג – עם המוצרים שקניתם לפני אותו חג בשנה שעברה',
   'השוואת מחירים בין חנויות – לכל מוצר: כמה הוא עולה בכל מקום ואיפה הכי זול',
   '"איפה קונים?" – בוחרים חנות, ורואים על הרשימה מה זול יותר במקום אחר',
   'התראה בזמן קנייה כשמסמנים מוצר שזול יותר בחנות אחרת (אפשר לכבות בהגדרות)',
@@ -435,6 +470,59 @@ function hebParts(d){
 }
 function hebDate(d){ const p = hebParts(d); return p ? `${gem(p.day)} ב${p.month} ${gem(p.year)}` : ''; }
 function hebMonthKey(d){ const p = hebParts(d); return p ? `${p.month} ${gem(p.year)}` : (GMONTHS[d.getMonth()]+' '+d.getFullYear()); }
+
+/* ---------- חגים ומועדים ---------- */
+function holidayOf(d){
+  const p = hebParts(d); if (!p) return '';
+  const m = p.month, dd = p.day, dow = d.getDay(), out = [];
+  if (m === 'תשרי'){
+    if (dd <= 2) out.push('ראש השנה');
+    if ((dd === 3 && dow !== 6) || (dd === 4 && dow === 0)) out.push('צום גדליה');
+    if (dd === 9) out.push('ערב יום כיפור'); if (dd === 10) out.push('יום כיפור');
+    if (dd === 14) out.push('ערב סוכות'); if (dd === 15) out.push('סוכות');
+    if (dd >= 16 && dd <= 20) out.push('חול המועד סוכות'); if (dd === 21) out.push('הושענא רבה'); if (dd === 22) out.push('שמחת תורה');
+  }
+  if ((m === 'כסלו' && dd >= 25) || (m === 'טבת' && dd <= 3)){
+    const x = new Date(d);
+    for (let i = 0; i < 9; i++){ const q = hebParts(x); if (q && q.month === 'כסלו' && q.day === 25){ if (i < 8) out.push('חנוכה – נר ' + (i + 1)); break; } x.setDate(x.getDate() - 1); }
+  }
+  if (m === 'טבת' && dd === 10) out.push('עשרה בטבת');
+  if (m === 'שבט' && dd === 15) out.push('ט״ו בשבט');
+  if (m === 'אדר' || m === 'אדר ב׳'){
+    if ((dd === 13 && dow !== 6) || (dd === 11 && dow === 4)) out.push('תענית אסתר');
+    if (dd === 14) out.push('פורים'); if (dd === 15) out.push('שושן פורים');
+  }
+  if (m === 'אדר א׳' && dd === 14) out.push('פורים קטן');
+  if (m === 'ניסן'){ if (dd === 14) out.push('ערב פסח'); if (dd === 15) out.push('פסח'); if (dd >= 16 && dd <= 20) out.push('חול המועד פסח'); if (dd === 21) out.push('שביעי של פסח'); }
+  if (m === 'אייר' && dd === 18) out.push('ל״ג בעומר');
+  if (m === 'סיוון'){ if (dd === 5) out.push('ערב שבועות'); if (dd === 6) out.push('שבועות'); }
+  if (m === 'תמוז' && ((dd === 17 && dow !== 6) || (dd === 18 && dow === 0))) out.push('י״ז בתמוז');
+  if (m === 'אב' && ((dd === 9 && dow !== 6) || (dd === 10 && dow === 0))) out.push('תשעה באב');
+  if (m === 'אלול' && dd === 29) out.push('ערב ראש השנה');
+  if (dd === 30 || (dd === 1 && m !== 'תשרי')) out.push('ראש חודש');
+  return out.join(' · ');
+}
+const MAJOR = ['ראש השנה','יום כיפור','סוכות','חנוכה','פורים','פסח','שבועות'];
+function nextHoliday(days){
+  const d = new Date();
+  for (let i = 1; i <= days; i++){
+    d.setDate(d.getDate() + 1);
+    const h = holidayOf(d);
+    for (const name of MAJOR) if (h.split(' · ').some(x => x === name || (name === 'חנוכה' && x === 'חנוכה – נר 1'))) return {name, date: new Date(d), inDays: i};
+  }
+  return null;
+}
+// מה קנינו לפני אותו חג בשנה שעברה
+function lastYearHolidayItems(name){
+  const d = new Date(); d.setDate(d.getDate() - 400);
+  let hd = null;
+  for (let i = 0; i < 90 && !hd; i++){ d.setDate(d.getDate() + 1); const h = holidayOf(d); if (h.split(' · ').some(x => x === name || (name === 'חנוכה' && x === 'חנוכה – נר 1'))) hd = new Date(d); }
+  if (!hd) return [];
+  const from = new Date(hd); from.setDate(from.getDate() - 14); const a = ymd(from), b = ymd(hd);
+  const names = new Map();
+  S.archive.filter(t => t.date >= a && t.date <= b).forEach(t => t.items.forEach(i => { if (!inList(key(i.name))) names.set(key(i.name), i); }));
+  return [...names.values()];
+}
 
 /* ---------- זיהוי מחלקה ---------- */
 const isFresh = w => /^טרי(ה|ים|ות)?$/.test(w);
@@ -623,16 +711,47 @@ function avgInterval(L){
   return Math.max(1, (l - f) / 864e5 / (L.dates.length - 1));
 }
 function inList(k){ return S.list.some(i => i.st === 'open' && key(i.name) === k); }
-function dueItems(){
-  const today = new Date(), res = [];
-  for (const k in S.learn){
-    const L = S.learn[k], a = avgInterval(L);
-    if (!a || L.bought < 2 || inList(k)) continue;
-    const since = dayDiff(today, fromYmd(L.dates[L.dates.length-1]));
-    if (since >= a * 0.85) res.push({L, score: since / a});
-  }
-  return res.sort((a,b) => b.score - a.score).slice(0, 10).map(x => x.L);
+/* ---------- דחיפות וחשיבות של כל מוצר ---------- */
+const IMP = {must: 'חיוני', normal: 'רגיל', rare: 'לפעמים'};
+function impOf(L){
+  if (L.imp) return L.imp;
+  if (!L.dates || !L.dates.length || !S.archive.length) return 'normal';
+  const trips = S.archive.filter(t => t.date >= L.dates[0]).length;
+  const freq = (L.dates.length) / Math.max(1, trips);
+  if (freq >= 0.5 && L.dates.length >= 3) return 'must';
+  if (trips >= 5 && freq < 0.2) return 'rare';
+  return 'normal';
 }
+// מצב מלאי משוער: lvl 3 = כנראה נגמר, 2 = עומד להיגמר, 1 = בקרוב (רק לחיוני)
+function prodStatus(L){
+  const a = avgInterval(L);
+  if (!a || !L.dates || L.dates.length < 2) return null;
+  const since = dayDiff(new Date(), fromYmd(L.dates[L.dates.length-1]));
+  const imp = impOf(L), ratio = since / a, left = Math.round(a - since);
+  let lvl = 0;
+  if (ratio >= 1.2) lvl = 3; else if (ratio >= 0.85) lvl = 2; else if (ratio >= 0.7 && imp === 'must') lvl = 1;
+  if (imp === 'rare' && lvl < 3) lvl = 0;
+  if (L.snooze && L.snooze > ymd(new Date())) lvl = 0;
+  return {a, since, ratio, left, lvl, imp};
+}
+function statusText(st){
+  if (!st) return '';
+  if (st.lvl === 3) return `כנראה נגמר (נקנה כל ~${Math.round(st.a)} ימים, אחרון לפני ${st.since})`;
+  if (st.lvl === 2) return st.left > 0 ? `עומד להיגמר – בעוד ~${st.left} ימים` : 'עומד להיגמר';
+  if (st.lvl === 1) return `חיוני – ייגמר בעוד ~${st.left} ימים`;
+  return st.left > 0 ? `מספיק לעוד ~${st.left} ימים` : '';
+}
+function dueList(){
+  const res = [];
+  for (const k in S.learn){
+    const L = S.learn[k]; if (inList(k)) continue;
+    const st = prodStatus(L); if (!st || !st.lvl) continue;
+    const w = st.imp === 'must' ? 1.5 : st.imp === 'rare' ? 0.6 : 1;
+    res.push({L, st, score: st.lvl * 10 + st.ratio * w});
+  }
+  return res.sort((a, b) => b.score - a.score);
+}
+function dueItems(){ return dueList().slice(0, 10).map(x => x.L); }
 function frequentItems(){
   return Object.entries(S.learn).filter(([k, L]) => !inList(k) && (L.added + L.bought) > 0)
     .sort((a,b) => (b[1].bought*3 + b[1].added) - (a[1].bought*3 + a[1].added))
@@ -815,7 +934,17 @@ function openClear(){
 }
 function renderBanner(){
   const need = S.archive.length >= 3 && Date.now() - (S.lastFileBackup || 0) > 14 * 864e5;
-  $('#banner').innerHTML = need ? `<div class="banner"><span>כדאי לשמור גיבוי לקובץ מדי פעם (בנוסף לגיבוי האוטומטי).</span><button class="link-btn" data-exp="backup">גיבוי</button></div>` : '';
+  let html = '';
+  const h = nextHoliday(14);
+  if (h && S.hideHol !== h.name + ymd(h.date)){
+    const prev = lastYearHolidayItems(h.name);
+    html += `<div class="banner" style="background:#eef3fb;border-color:#c9d8f0;color:#24406b"><span><b>${h.name}</b> ${h.inDays === 1 ? 'מחר' : 'בעוד ' + h.inDays + ' ימים'} (${esc(hebDate(h.date))}).${prev.length ? ` לפני החג בשנה שעברה קנית ${prev.length} מוצרים.` : ' זמן להתחיל רשימה לחג.'}</span>
+      ${prev.length ? `<button class="link-btn" id="holAdd">להוסיף</button>` : ''}<button class="link-btn" id="holX" style="background:none">✕</button></div>`;
+  }
+  if (need) html += `<div class="banner"><span>כדאי לשמור גיבוי לקובץ מדי פעם (בנוסף לגיבוי האוטומטי).</span><button class="link-btn" data-exp="backup">גיבוי</button></div>`;
+  $('#banner').innerHTML = html;
+  const ha = $('#holAdd'); if (ha) ha.onclick = () => addItems(lastYearHolidayItems(h.name).map(i => ({name: i.name, qty: i.qty, unit: i.unit, cat: i.cat})), {noAsk: true});
+  const hx = $('#holX'); if (hx) hx.onclick = () => { S.hideHol = h.name + ymd(h.date); save(); renderBanner(); };
 }
 function renderList(){
   renderToolbar(); renderBanner();
@@ -980,8 +1109,14 @@ function renderChips(){
       if (m.length) html += `<div class="chiprow">${m.map(L => `<button class="chip" data-ac="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
     }
   } else {
-    const due = dueItems();
-    if (due.length) html += `<div class="chips-title">אולי חסר לך (לפי הקצב שלך)</div><div class="chiprow">${due.map(L => `<button class="chip due" data-add="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
+    const dl = dueList(), due = dl.map(x => x.L);
+    if (dl.length){
+      const show = dl.slice(0, window._missAll ? 30 : 5);
+      html += `<div class="miss"><h4><span>אולי חסר בבית</span><button class="mbtn" id="missAll">להוסיף הכול (${dl.length})</button></h4>
+        ${show.map(({L, st}) => `<div class="mi"><span class="lvl lvl${st.lvl}"></span><div class="tx">${esc(L.name)}<small>${esc(statusText(st))}${st.imp === 'must' ? ' · חיוני' : ''}</small></div>
+          <button class="mbtn x" data-snz="${esc(key(L.name))}">לא צריך</button><button class="mbtn" data-add="${esc(L.name)}">+</button></div>`).join('')}
+        ${dl.length > 5 && !window._missAll ? '<button class="link-btn" id="missMore" style="margin-top:6px">עוד ' + (dl.length - 5) + '</button>' : ''}</div>`;
+    }
     const fr = frequentItems().filter(L => !due.includes(L));
     if (fr.length) html += `<div class="chips-title">המוצרים הקבועים שלך</div><div class="chiprow">${fr.map(L => `<button class="chip" data-add="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
     else if (!Object.keys(S.learn).length) html += `<div class="chips-title">הוספה מהירה</div><div class="chiprow">${STARTER.map(n => `<button class="chip" data-add="${esc(n)}">${esc(n)}<span class="pl">+</span></button>`).join('')}</div>`;
@@ -989,6 +1124,12 @@ function renderChips(){
   box.innerHTML = html;
 }
 $('#chips').addEventListener('click', e => {
+  if (e.target.closest('#missMore')){ window._missAll = true; renderChips(); return; }
+  if (e.target.closest('#missAll')){ addItems(dueList().map(({L}) => ({name: L.name, qty: L.lastQty ?? null, unit: L.lastUnit || '', cat: L.cat})), {noAsk: true}); return; }
+  const z = e.target.closest('[data-snz]');
+  if (z){ const L = S.learn[z.dataset.snz]; if (L){ const st = prodStatus(L); const d = new Date(); d.setDate(d.getDate() + Math.max(2, Math.round((st ? st.a : 6) * 0.5))); L.snooze = ymd(d); L.skips = (L.skips || 0) + 1; save(); renderChips(); toast(`"${L.name}" – אזכיר שוב בעוד כמה ימים`); } return; }
+  const mb = e.target.closest('.mbtn[data-add]');
+  if (mb){ const L = S.learn[key(mb.dataset.add)]; addItems([{name: mb.dataset.add, qty: L && L.lastQty != null ? L.lastQty : null, unit: (L && L.lastUnit) || '', cat: L && L.cat}]); return; }
   const b = e.target.closest('.chip'); if (!b) return;
   if (b.dataset.add !== undefined){
     const L = S.learn[key(b.dataset.add)];
@@ -1773,8 +1914,8 @@ function checkIncoming(){
 
 /* ---------- ארכיון ---------- */
 function renderArchive(){
-  const box = $('#v-arch');
-  const top = `<button class="btn y" id="arScan" style="width:100%;margin-bottom:6px">סריקת קבלה חדשה</button>`;
+  const box = $('#archBody');
+  const top = `<div class="sec-t" style="margin-top:6px">ארכיון הקניות</div>`;
   if (!S.archive.length){ box.innerHTML = top + `<div class="empty-st">עדיין אין קניות בארכיון.<br>בסוף כל קנייה לוחצים <b>סיום קנייה</b>, רושמים כמה יצא – והיא נשמרת כאן לפי תאריך, לשנים.</div>`; bindArchTop(); return; }
   const trips = [...S.archive].reverse();
   let html = top, curM = null;
@@ -1796,7 +1937,7 @@ function renderArchive(){
   box.innerHTML = html; bindArchTop();
 }
 function bindArchTop(){ const b = $('#arScan'); if (b) b.onclick = () => scanReceipt(saveReceiptAsTrip); }
-$('#v-arch').addEventListener('click', e => {
+$('#archBody').addEventListener('click', e => {
   const card = e.target.closest('.trip'); if (!card) return;
   const t = S.archive.find(x => x.id === card.dataset.tid); if (!t) return;
   const b = e.target.closest('[data-ta]');
@@ -1822,6 +1963,144 @@ $('#v-arch').addEventListener('click', e => {
     });
   }
 });
+
+/* ---------- מאגר המוצרים שלי ---------- */
+let prodFilter = 'all', prodQuery = '';
+function allProducts(){
+  return Object.entries(S.learn).filter(([k, L]) => L.bought > 0 || L.added > 0 || (L.prices && L.prices.length)).map(([k, L]) => ({k, L, st: prodStatus(L), imp: impOf(L)}));
+}
+function prodBarcodes(name){ const k = key(name); return Object.keys(S.bc).filter(b => key(S.bc[b]) === k); }
+function renderProducts(){
+  const box = $('#v-prod'), all = allProducts();
+  if (!all.length){ box.innerHTML = `<div class="empty-st">כאן ייבנה לאט לאט <b>מאגר כל המוצרים של הבית</b>:<br>כל מוצר שמוסיפים לרשימה, קונים או סורקים בקבלה נשמר כאן – עם מחירים, תמונה, כמה פעמים נקנה ובאיזה קצב.</div>`; return; }
+  const q = key(prodQuery);
+  let list = all.filter(p => !q || key(p.L.name).includes(q) || prodBarcodes(p.L.name).some(b => b.includes(q)));
+  if (prodFilter === 'must') list = list.filter(p => p.imp === 'must');
+  if (prodFilter === 'due') list = list.filter(p => p.st && p.st.lvl);
+  const counts = {all: all.length, must: all.filter(p => p.imp === 'must').length, due: all.filter(p => p.st && p.st.lvl).length};
+  let html = `<input class="in" id="pSearch" placeholder="חיפוש לפי שם או ברקוד..." value="${esc(prodQuery)}" style="font-size:15px">
+    <div class="seg" id="pFil"><button data-f="all" class="${prodFilter === 'all' ? 'on' : ''}">הכול (${counts.all})</button><button data-f="must" class="${prodFilter === 'must' ? 'on' : ''}">חיוניים (${counts.must})</button><button data-f="due" class="${prodFilter === 'due' ? 'on' : ''}">חסר עכשיו (${counts.due})</button></div>`;
+  for (const c of CATS){
+    const its = list.filter(p => (p.L.cat || categorize(p.L.name)) === c.id).sort((a, b) => (b.L.bought - a.L.bought) || a.L.name.localeCompare(b.L.name, 'he'));
+    if (!its.length) continue;
+    html += `<div class="cat"><div class="cat-h"><span class="dot" style="background:${c.color}"></span>${c.name}<span class="cnt">· ${its.length}</span></div><div class="card">`;
+    for (const {k, L, st, imp} of its){
+      const lp = lastPrice(L.name), img = imgCache[k];
+      const bits = [];
+      if (L.bought) bits.push(`נקנה ${L.bought} פעמים`);
+      if (st) bits.push(`כל ~${Math.round(st.a)} ימים`);
+      if (L.dates && L.dates.length) bits.push(`אחרון ${gdate(fromYmd(L.dates[L.dates.length-1])).slice(0,5)}`);
+      if (lp) bits.push(money(lp.p) + (lp.s ? ' ב' + chainOf(lp.s) : ''));
+      html += `<div class="prow" data-pk="${esc(k)}">${img ? `<img class="pthumb" src="${img}">` : ''}<div class="tx"><b>${esc(L.name)}</b><small>${esc(bits.join(' · ') || 'עוד לא נקנה')}</small></div>
+        ${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}</div>`;
+    }
+    html += `</div></div>`;
+  }
+  if (!list.length) html += `<div class="empty-st">לא נמצאו מוצרים.</div>`;
+  box.innerHTML = html;
+  const si = $('#pSearch'); si.oninput = () => { prodQuery = si.value; const pos = si.selectionStart; renderProducts(); const n = $('#pSearch'); n.focus(); n.setSelectionRange(pos, pos); };
+  $('#pFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b){ prodFilter = b.dataset.f; renderProducts(); } };
+  box.querySelectorAll('.prow').forEach(r => r.onclick = () => openProduct(r.dataset.pk));
+}
+function renameProduct(oldK, newName){
+  const nk = key(newName); if (!nk || nk === oldK) return oldK;
+  const L = S.learn[oldK]; if (!L) return oldK;
+  const T = S.learn[nk];
+  if (T){
+    T.bought += L.bought; T.added += L.added;
+    T.dates = [...new Set([...(T.dates || []), ...(L.dates || [])])].sort().slice(-15);
+    T.prices = [...(T.prices || []), ...(L.prices || [])].sort((a, b) => a.d < b.d ? -1 : 1).slice(-20);
+    if (!T.imp && L.imp) T.imp = L.imp;
+  } else S.learn[nk] = Object.assign(L, {name: newName});
+  delete S.learn[oldK];
+  for (const b in S.bc) if (key(S.bc[b]) === oldK) S.bc[b] = newName;
+  if (S.catOv[oldK]){ S.catOv[nk] = S.catOv[oldK]; delete S.catOv[oldK]; }
+  if (imgCache[oldK] && !imgCache[nk]){ setImg(nk, imgCache[oldK]); delImg(oldK); }
+  S.list.forEach(i => { if (key(i.name) === oldK) i.name = newName; });
+  if (S.px['n:' + oldK]){ S.px['n:' + nk] = (S.px['n:' + nk] || []).concat(S.px['n:' + oldK]); delete S.px['n:' + oldK]; }
+  return nk;
+}
+function openProduct(k){
+  const L = S.learn[k]; if (!L) return;
+  const st = prodStatus(L), imp = impOf(L), {list} = pxForName(L.name), m = byChain(list), chains = Object.keys(m);
+  const bcs = prodBarcodes(L.name);
+  let cat = L.cat || categorize(L.name), newImg = null, rmImg = false, impSel = L.imp || '';
+  modal(`<h3>${esc(L.name)}</h3>
+    <div class="imgbox"><div id="ppImg">${imgCache[k] ? `<img src="${imgCache[k]}">` : '<div class="ph">אין תמונה</div>'}</div>
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="link-btn" id="ppImgB">${imgCache[k] ? 'החלפת תמונה' : 'צילום / בחירת תמונה'}</button>${imgCache[k] ? '<button class="link-btn r" id="ppImgX">הסרת תמונה</button>' : ''}</div></div>
+    <div class="pricehint" style="line-height:1.8">
+      ${L.bought ? `נקנה <b>${L.bought}</b> פעמים` : 'עוד לא נקנה'}${st ? ` · בערך <b>כל ${Math.round(st.a)} ימים</b>` : ''}${L.dates && L.dates.length ? `<br>פעם אחרונה: ${esc(hebDate(fromYmd(L.dates[L.dates.length-1])))} (${gdate(fromYmd(L.dates[L.dates.length-1]))})` : ''}
+      ${st && statusText(st) ? `<br><b>${esc(statusText(st))}</b>` : ''}${L.lastQty != null ? `<br>כמות רגילה: ${fmtN(L.lastQty)} ${esc(L.lastUnit || '')}` : ''}
+      ${bcs.length ? `<br><small style="color:#7a8a82">ברקוד: ${bcs.map(esc).join(', ')}</small>` : ''}</div>
+    ${chains.length ? `<div class="pricehint"><b>מחירים לפי חנות</b>${chains.sort((a, b) => m[a].p - m[b].p).map((c, i) => `<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(c)}${i === 0 && chains.length > 1 ? ' <b style="color:#1b8a4c">· הכי זול</b>' : ''}</span><span>${money(m[c].p)} · ${gdate(fromYmd(m[c].d))}</span></div>`).join('')}</div>` : ''}
+    <label class="f">כמה המוצר חשוב בבית?</label>
+    <div class="seg" id="ppImp"><button data-i="" class="${!impSel ? 'on' : ''}">אוטומטי (${IMP[impOf(Object.assign({}, L, {imp: ''}))]})</button><button data-i="must" class="${impSel === 'must' ? 'on' : ''}">חיוני</button><button data-i="normal" class="${impSel === 'normal' ? 'on' : ''}">רגיל</button><button data-i="rare" class="${impSel === 'rare' ? 'on' : ''}">לפעמים</button></div>
+    <small style="color:#7a8a82;font-size:12.5px">מוצר חיוני – מזכירים עליו מוקדם יותר. "לפעמים" – מזכירים רק כשבטוח נגמר.</small>
+    <label class="f">שם</label><input class="in" id="ppName" value="${esc(L.name)}">
+    <label class="f">מחלקה</label>
+    <div class="catgrid" id="ppCats">${CATS.map(c => `<button data-c="${c.id}" class="${c.id === cat ? 'on' : ''}"><span class="dot" style="background:${c.color}"></span>${c.name}</button>`).join('')}</div>
+    <div class="btns"><button class="btn r" id="ppDel">מחיקה מהמאגר</button><button class="btn" id="ppAdd">הוספה לרשימה</button><button class="btn p" id="ppSave">שמירה</button></div>`, sh => {
+    sh.querySelector('#ppImp').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; impSel = b.dataset.i; sh.querySelectorAll('#ppImp button').forEach(x => x.classList.toggle('on', x === b)); };
+    sh.querySelector('#ppCats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; sh.querySelectorAll('#ppCats button').forEach(x => x.classList.toggle('on', x === b)); };
+    sh.querySelector('#ppImgB').onclick = async () => { const f = await pickImage(); if (!f) return; try { newImg = await fileToDataURL(f, 480, 0.8); rmImg = false; sh.querySelector('#ppImg').innerHTML = `<img src="${newImg}">`; } catch(_) {} };
+    const x = sh.querySelector('#ppImgX'); if (x) x.onclick = () => { rmImg = true; newImg = null; sh.querySelector('#ppImg').innerHTML = '<div class="ph">אין תמונה</div>'; };
+    sh.querySelector('#ppAdd').onclick = () => { closeModal(); addItems([{name: L.name, qty: L.lastQty ?? null, unit: L.lastUnit || '', cat: L.cat}], {noAsk: true}); };
+    sh.querySelector('#ppDel').onclick = () => { if (!confirm(`למחוק את "${L.name}" מהמאגר? (הקניות בארכיון לא נמחקות)`)) return; delete S.learn[k]; save(); closeModal(); renderAll(); };
+    sh.querySelector('#ppSave').onclick = async () => {
+      let kk = k;
+      const nn = norm(sh.querySelector('#ppName').value);
+      if (nn && key(nn) !== k) kk = renameProduct(k, nn);
+      const P = S.learn[kk];
+      if (impSel) P.imp = impSel; else delete P.imp;
+      if (cat !== (P.cat || categorize(P.name))){ P.cat = cat; S.catOv[kk] = cat; S.list.forEach(i => { if (key(i.name) === kk) i.cat = cat; }); }
+      if (newImg) await setImg(kk, newImg);
+      if (rmImg) await delImg(kk);
+      save(); closeModal(); renderAll(); toast('המוצר עודכן');
+    };
+  });
+}
+
+/* ---------- לוח שנה ---------- */
+let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+function renderCalendar(){
+  const box = $('#calBox'), y = calMonth.getFullYear(), mo = calMonth.getMonth();
+  const first = new Date(y, mo, 1), start = new Date(first); start.setDate(1 - first.getDay());
+  const last = new Date(y, mo + 1, 0), todayS = ymd(new Date());
+  const tripsBy = {}; S.archive.forEach(t => { (tripsBy[t.date] = tripsBy[t.date] || []).push(t); });
+  const hm1 = hebParts(first), hm2 = hebParts(last);
+  const hTitle = hm1 && hm2 ? (hm1.month === hm2.month ? `${hm1.month} ${gem(hm1.year)}` : `${hm1.month}–${hm2.month} ${gem(hm2.year)}`) : '';
+  let cells = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'].map(w => `<div class="wd">${w}</div>`).join('');
+  let monthSum = 0, monthN = 0;
+  const d = new Date(start);
+  const weeks = Math.ceil((first.getDay() + last.getDate()) / 7);
+  for (let i = 0; i < weeks * 7; i++){
+    const ds = ymd(d), hp = hebParts(d), hol = holidayOf(d), tr = tripsBy[ds] || [], inM = d.getMonth() === mo;
+    const amt = tr.reduce((s, t) => s + (t.total || 0), 0);
+    if (inM && tr.length){ monthSum += amt; monthN += tr.length; }
+    const holShort = hol.split(' · ').filter(x => x !== 'ראש חודש' || !hol.includes(' · ')).map(x => x.replace('חנוכה – נר ', 'חנוכה ').replace('חול המועד', 'חוה״מ')).join(' ');
+    cells += `<div class="cd2 ${inM ? '' : 'out'} ${d.getDay() === 6 ? 'sh' : ''} ${ds === todayS ? 'today' : ''}" data-day="${ds}">
+      <span class="hd">${hp ? gem(hp.day) : ''}</span><span class="gd">${d.getDate()}</span>
+      ${holShort ? `<span class="hol">${esc(holShort)}</span>` : ''}${tr.length ? `<span class="amt">${amt ? '₪' + Math.round(amt) : 'קנייה'}</span>` : ''}</div>`;
+    d.setDate(d.getDate() + 1);
+  }
+  box.innerHTML = `<div class="cal"><div class="cal-h"><button id="calPrev" aria-label="חודש קודם">›</button>
+    <div style="text-align:center"><b>${GMONTHS[mo]} ${y}</b><small>${esc(hTitle)}</small></div>
+    <button id="calNext" aria-label="חודש הבא">‹</button></div>
+    <div class="cal-g">${cells}</div>
+    <div class="cal-sum">${monthN ? `בחודש הזה: ${monthN} קניות · ${money(monthSum)}` : 'אין קניות בחודש הזה'}</div></div>
+    <button class="btn y" id="arScan2" style="width:100%;margin-bottom:6px">סריקת קבלה חדשה</button>`;
+  $('#calPrev').onclick = () => { calMonth = new Date(y, mo - 1, 1); renderCalendar(); };
+  $('#calNext').onclick = () => { calMonth = new Date(y, mo + 1, 1); renderCalendar(); };
+  $('#arScan2').onclick = () => scanReceipt(saveReceiptAsTrip);
+  box.querySelector('.cal-g').onclick = e => {
+    const c = e.target.closest('[data-day]'); if (!c) return;
+    const dd = fromYmd(c.dataset.day), hol = holidayOf(dd), tr = tripsBy[c.dataset.day] || [];
+    modal(`<h3>${DAYS[dd.getDay()]}, ${esc(hebDate(dd))}</h3><p style="margin-top:0;color:#7a8a82">${gdate(dd)}${hol ? ' · <b style="color:#8e3b46">' + esc(hol) + '</b>' : ''}</p>
+      ${tr.length ? tr.map(t => `<div class="trip" style="box-shadow:none;border:1px solid #e2e9e5"><div class="top"><div><div class="d">${esc(t.store || 'קנייה')}</div><div class="g">${t.items.length} פריטים</div></div><div class="t">${t.total == null ? '' : money(t.total)}</div></div>
+        <div style="font-size:14px;line-height:1.7;margin-top:6px">${t.items.map(i => esc(i.name)).join(' · ')}</div></div>`).join('') : '<p>לא היו קניות ביום הזה.</p>'}
+      <div class="btns"><button class="btn p" data-close>סגירה</button></div>`);
+  };
+}
 
 /* ---------- חשבון ---------- */
 function computeStats(){
@@ -2114,7 +2393,8 @@ function switchView(v){
 document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchView(b.dataset.v); });
 function renderAll(){
   if (curView === 'list'){ renderList(); renderChips(); }
-  if (curView === 'arch') renderArchive();
+  if (curView === 'arch'){ renderCalendar(); renderArchive(); }
+  if (curView === 'prod') renderProducts();
   if (curView === 'stats') renderStats();
   if (curView === 'set') renderSettings();
   renderCart();
