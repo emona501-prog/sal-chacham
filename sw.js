@@ -1,5 +1,5 @@
 // סל חכם – עבודה גם בלי אינטרנט
-const CACHE = 'sal-chacham-v1.7';
+const CACHE = 'sal-chacham-v1.8';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

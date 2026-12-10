@@ -61,6 +61,7 @@ main{padding:12px 12px calc(160px + env(safe-area-inset-bottom));max-width:640px
 .chk{width:29px;height:29px;border-radius:9px;border:2px solid #b9cdc2;background:#fff;flex:none;display:grid;place-items:center;padding:0;color:#fff}
 .done .chk{background:#2e7d5b;border-color:#2e7d5b}
 .nm{flex:1;font-size:17px;line-height:1.3;word-break:break-word}
+.nm small.cheap{color:#1b8a4c;background:#e8f5ee;border-radius:7px;padding:2px 7px;display:inline-block;margin-top:4px}
 .nm small{display:block;font-size:12px;color:#c27c0e;font-weight:600;margin-top:2px}
 .done .nm{text-decoration:line-through;color:#9aa8a1}
 .thumb{width:42px;height:42px;border-radius:10px;object-fit:cover;flex:none;border:1px solid #e2e9e5;background:#f3f6f4}
@@ -197,6 +198,7 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 .shot:active{background:#fff}
 .rv.warn{border-color:#efb45c;background:#fffaf0}
 .rv .lb{font-size:12.5px;color:#7a8a82}
+.rv .cheapr{font-size:12px;color:#1b8a4c;margin-top:3px}
 .rv .dsc{font-size:12px;color:#c0392b;margin-top:4px}
 .rcheck{border-radius:12px;padding:9px 11px;font-size:13.5px;line-height:1.6;margin-bottom:8px}
 .rcheck.ok{background:#e8f5ee;color:#1f5c42}.rcheck.mid{background:#fff4e0;color:#7a4b00}
@@ -264,11 +266,15 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '1.7';
+const VERSION = '1.8';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'השוואת מחירים בין חנויות – לכל מוצר: כמה הוא עולה בכל מקום ואיפה הכי זול',
+  '"איפה קונים?" – בוחרים חנות, ורואים על הרשימה מה זול יותר במקום אחר',
+  'התראה בזמן קנייה כשמסמנים מוצר שזול יותר בחנות אחרת (אפשר לכבות בהגדרות)',
+  'כמה הרשימה הנוכחית תעלה בכל חנות',
   'צילום קבלה ארוכה בקטעים – ידני או אוטומטי, עם ספירה לאחור',
   'קריאת קבלות משופרת: כמויות, משקל, הנחות ופיקדון, ובדיקה שהסכום תואם',
   'המערכת לומדת: שם מוצר שתיקנתם נזכר לפי הברקוד לפעם הבאה',
@@ -335,7 +341,7 @@ const NUMW = {'אחד':1,'אחת':1,'שניים':2,'שתיים':2,'שני':2,'ש
 const UNITS = new Set(['קילו','ק"ג','קג','ק״ג','קילוגרם','גרם','גר','ג\'','ליטר','ליטרים','ל\'','מ"ל','חבילה','חבילות','חב\'','בקבוק','בקבוקים','קרטון','קרטונים','מגש','מגשים','שקית','שקיות','יחידות','יחידה','יח\'','זוג','זוגות','קופסה','קופסאות','קופסא','פחית','פחיות','מארז','מארזים','שישייה','שישיות','חפיסה','חפיסות','צנצנת','צנצנות','גליל','גלילים','ראש','ראשים','צרור','צרורות','ארגז','ארגזים']);
 
 /* ---------- אחסון + גיבוי ---------- */
-function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-3.5-flash'},seenVersion:'',lastFileBackup:0}}
+function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-3.5-flash',priceAlert:true,alertPct:5},px:{},curStore:'',seenVersion:'',lastFileBackup:0}}
 let S, imgCache = {};
 function readLS(){ try { const j = JSON.parse(localStorage.getItem(LS)); return j && typeof j === 'object' && Array.isArray(j.list) ? j : null; } catch(e) { return null; } }
 function setState(obj){
@@ -551,6 +557,66 @@ function lastPrice(name){
   if (L && L.prices && L.prices.length) return L.prices[L.prices.length-1];
   return null;
 }
+/* ---------- השוואת מחירים בין חנויות ---------- */
+function chainOf(store){
+  const s0 = norm(store); if (!s0) return '';
+  for (const c of (typeof CHAINS !== 'undefined' ? CHAINS : [])) if (s0.includes(c)) return c.replace('אושר-עד','אושר עד');
+  return s0.split(' ').slice(0, 2).join(' ');
+}
+function pxKeyOf(barcode, name){ return barcode ? 'b:' + barcode : 'n:' + key(name); }
+function addPx(barcode, name, p, e, date, store){
+  if (p == null || isNaN(p) || p <= 0 || !store) return;
+  if (/פיקדון|פקדון|^הנחה|שקיות/.test(name || '')) return;
+  const k = pxKeyOf(barcode, name), ch = chainOf(store);
+  const arr = S.px[k] || (S.px[k] = []);
+  // אותה חנות ואותו יום – מעדכנים במקום להוסיף
+  const ex = arr.find(x => x.s === ch && x.d === date);
+  const rec = {d: date, p: Math.round(p * 100) / 100, e: e != null ? Math.round(e * 100) / 100 : null, s: ch, n: name};
+  if (ex) Object.assign(ex, rec); else arr.push(rec);
+  arr.sort((a, b) => a.d < b.d ? -1 : 1);
+  if (arr.length > 40) arr.splice(0, arr.length - 40);
+}
+// כל רשומות המחיר של מוצר לפי שם (כולל ברקודים שהשם שלהם תואם)
+function pxForName(name){
+  const k = key(name); let out = [], approx = false;
+  const add = kk => { if (S.px[kk]) out = out.concat(S.px[kk]); };
+  add('n:' + k);
+  for (const bc in S.bc) if (key(S.bc[bc]) === k) add('b:' + bc);
+  if (!out.length){
+    // התאמה חלקית: "חלב" ← "חלב תנובה 3%" – לוקחים את המוצר שנקנה הכי הרבה
+    let best = null;
+    for (const kk in S.px){ const a = S.px[kk], nm = key(a[a.length-1].n || '');
+      if ((nm === k || nm.startsWith(k + ' ') || a.some(x => key(x.n || '') === k)) && (!best || a.length > best.length)) best = a; }
+    if (best){ out = best; approx = true; }
+  }
+  return {list: out, approx};
+}
+// המחיר העדכני בכל רשת
+function byChain(list){
+  const m = {};
+  for (const x of list) if (!m[x.s] || m[x.s].d <= x.d) m[x.s] = x;
+  return m;
+}
+function cheaperElsewhere(name, store){
+  const ch = chainOf(store); if (!ch) return null;
+  const {list, approx} = pxForName(name); if (!list.length) return null;
+  const m = byChain(list), cur = m[ch]; if (!cur) return null;
+  let best = null;
+  for (const c in m) if (c !== ch && (!best || m[c].p < best.p)) best = m[c];
+  if (!best) return null;
+  const pct = (cur.p - best.p) / cur.p * 100;
+  if (pct < (S.settings.alertPct ?? 5)) return null;
+  return {store: best.s, p: best.p, cur: cur.p, pct: Math.round(pct), approx, d: best.d};
+}
+function rebuildPx(){
+  S.px = {};
+  for (const t of S.archive){
+    const st = t.store || '';
+    if (t.receipt) for (const r of t.receipt){ if (r.price == null || r.price < 0) continue; const q = r.qty || 1; addPx(r.barcode, r.name, r.unitPrice ?? r.price / q, r.price / q, t.date, st); }
+    for (const i of t.items || []) if (i.unitPrice != null && !i.barcode) addPx(null, i.name, i.unitPrice, i.price != null ? i.price / (i.qty || 1) : null, t.date, st);
+  }
+  S.pxBuilt = 1;
+}
 function avgInterval(L){
   if (!L.dates || L.dates.length < 2) return null;
   const f = fromYmd(L.dates[0]), l = fromYmd(L.dates[L.dates.length-1]);
@@ -664,6 +730,10 @@ function markBought(id, how, scr){
   if (it.st === 'open'){ it.st = how; it.bt = Date.now(); if (scr) it.scr = scr; }
   else { it.st = 'open'; delete it.bt; delete it.scr; }
   save(); renderAll();
+  if (it.st !== 'open' && S.settings.priceAlert && S.curStore){
+    const c = cheaperElsewhere(it.name, S.curStore);
+    if (c){ if (navigator.vibrate) navigator.vibrate([60, 60, 60]); toast(`שים לב: ${it.name} זול יותר ב${c.store} – ${money(c.p)} במקום ${money(c.cur)} (${c.pct}%)`, 'החזרה', undo); return; }
+  }
   if (it.st === 'gone') toast(`"${it.name}" נכנס לעגלה`, 'ביטול', undo);
   else if (it.st === 'open' && how === 'unmark') toast('הסימון בוטל', 'החזרה', undo);
 }
@@ -686,6 +756,8 @@ function renderToolbar(){
   const nb = S.settings.view === 'notebook';
   $('#toolbar').innerHTML = S.list.length ? `
     <div class="cnt"><b>${open.length}</b> פריטים${known ? ` · הערכה ~${money(est)}` : ''}</div>
+    <button class="tbtn ${S.curStore ? 'on' : ''}" id="tbStore">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM9 20v-6h6v6"/></svg>${S.curStore ? esc(chainOf(S.curStore)) : 'איפה קונים?'}</button>
     <button class="tbtn ${nb?'on':''}" id="tbView">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>פנקס</button>
     <button class="tbtn" id="tbClear">
@@ -693,6 +765,40 @@ function renderToolbar(){
   if (!S.list.length) return;
   $('#tbView').onclick = () => { S.settings.view = nb ? 'cards' : 'notebook'; save(); renderAll(); };
   $('#tbClear').onclick = openClear;
+  $('#tbStore').onclick = openStorePick;
+}
+function knownChains(){
+  const set = new Set();
+  S.stores.forEach(x => set.add(chainOf(x)));
+  Object.values(S.px).forEach(a => a.forEach(x => set.add(x.s)));
+  set.delete(''); return [...set];
+}
+function listByStore(){
+  const open = S.list.filter(i => i.st === 'open'), res = {};
+  for (const it of open){
+    const m = byChain(pxForName(it.name).list), mult = it.unit ? 1 : (it.qty || 1);
+    for (const c in m){ res[c] = res[c] || {sum: 0, n: 0}; res[c].sum += m[c].p * mult; res[c].n++; }
+  }
+  return {res, total: open.length};
+}
+function openStorePick(){
+  const chains = knownChains(), {res, total} = listByStore();
+  const rows = Object.entries(res).sort((a, b) => b[1].n - a[1].n || a[1].sum - b[1].sum);
+  modal(`<h3>איפה קונים עכשיו?</h3>
+    <p style="font-size:14px">כשבוחרים חנות, המערכת מסמנת מוצרים שזולים יותר במקום אחר${S.settings.priceAlert ? ' ומתריעה כשמסמנים שקניתם אותם' : ''}.</p>
+    <div class="catgrid" id="spList">${chains.map(c => `<button data-st="${esc(c)}" class="${chainOf(S.curStore) === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
+    <label class="f">או חנות אחרת</label><input class="in" id="spNew" placeholder="שם החנות" list="storesDL3"><datalist id="storesDL3">${S.stores.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    ${rows.length ? `<div class="sec-t" style="margin:16px 0 6px">כמה הרשימה הנוכחית תעלה בכל חנות</div>
+      <div class="box toplist" style="box-shadow:none;border:1px solid #e2e9e5">${rows.map(([c, v], i) => `<div class="ti"><span>${esc(c)}</span><span><b style="color:#1f5c42">${money(v.sum)}</b> · ${v.n} מתוך ${total} מוצרים</span></div>`).join('')}</div>
+      <p style="font-size:12.5px;color:#7a8a82">לפי המחירים האחרונים מהקבלות שסרקת. השוואה הוגנת רק בין חנויות עם אותו מספר מוצרים מוכרים.</p>` : ''}
+    <div class="btns">${S.curStore ? '<button class="btn" id="spClear">בלי חנות</button>' : ''}<button class="btn p" id="spOk">אישור</button></div>`, sh => {
+    let pick = chainOf(S.curStore);
+    sh.querySelector('#spList').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; pick = b.dataset.st; sh.querySelector('#spNew').value = ''; sh.querySelectorAll('#spList button').forEach(x => x.classList.toggle('on', x === b)); };
+    const c = sh.querySelector('#spClear'); if (c) c.onclick = () => { S.curStore = ''; save(); closeModal(); renderAll(); };
+    sh.querySelector('#spOk').onclick = () => { S.curStore = norm(sh.querySelector('#spNew').value) || pick || ''; save(); closeModal(); renderAll();
+      const n = S.list.filter(i => i.st === 'open' && cheaperElsewhere(i.name, S.curStore)).length;
+      if (n) toast(`${n} מוצרים ברשימה זולים יותר בחנות אחרת – מסומנים בירוק`); };
+  });
 }
 function openClear(){
   const bought = S.list.filter(i => i.st !== 'open').length;
@@ -735,7 +841,7 @@ function renderList(){
       html += `<div class="rw" data-id="${it.id}"><div class="bg"><span class="b-del">מחיקה</span><span class="b-buy">קניתי</span></div>
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
-        <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}</div>
+        <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
         <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button></div></div>`;
     }
     html += `</div></div>`;
@@ -943,7 +1049,7 @@ function openFinish(){
     <label class="f">כמה יצא בסך הכול? (₪)</label>
     <input class="in" id="fTotal" type="number" inputmode="decimal" step="0.01" placeholder="למשל 456.90">
     <label class="f">איפה קניתם? (לא חובה)</label>
-    <input class="in" id="fStore" list="storesDL" placeholder="שם החנות">
+    <input class="in" id="fStore" list="storesDL" placeholder="שם החנות" value="${esc(S.curStore || '')}">
     <datalist id="storesDL">${S.stores.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <label class="f">תאריך הקנייה</label>
     <input class="in" id="fDate" type="date" value="${ymd(new Date())}">
@@ -995,7 +1101,8 @@ function finishTrip(total, store, date, receipt){
   if (receipt) trip.receipt = receipt.items;
   S.archive.push(trip);
   S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
-  items.forEach(i => { learnBought(i, date); if (i.unitPrice != null) learnPrice(i.name, i.unitPrice, date, store, i.cat); });
+  items.forEach(i => { learnBought(i, date); if (i.unitPrice != null){ learnPrice(i.name, i.unitPrice, date, store, i.cat); if (!i.barcode) addPx(null, i.name, i.unitPrice, i.price != null ? i.price / (i.qty || 1) : null, date, store); } });
+  S.curStore = '';
   if (receipt) applyReceiptLearning(receipt.items, date, store, false);
   if (store && !S.stores.includes(store)) S.stores.unshift(store);
   S.stores = S.stores.slice(0, 15);
@@ -1009,6 +1116,7 @@ function applyReceiptLearning(rItems, date, store, asBought){
     const cat = categorize(r.name);
     const up = r.unitPrice ?? (r.qty ? r.price / r.qty : r.price);
     learnPrice(r.name, up, date, store, cat);
+    addPx(r.barcode, r.name, up, r.price / (r.qty || 1), date, store);
     if (asBought) learnBought({name: r.name, qty: r.qty, unit: '', cat}, date);
     if (r.barcode) S.bc[r.barcode] = r.name;
   }
@@ -1401,7 +1509,12 @@ function reviewReceipt(r, done, fromFinish){
       <div class="r2"><span class="lb">${it.weighted ? 'ק"ג' : 'כמות'}</span><input class="sm" data-f="qty" inputmode="decimal" value="${it.qty ?? ''}">
       <span class="lb">₪</span><input class="sm" data-f="price" inputmode="decimal" value="${it.price ?? ''}">
       <input class="bc" data-f="barcode" inputmode="numeric" placeholder="ברקוד" value="${esc(it.barcode || '')}"></div>
-      ${it.discount ? `<div class="dsc">כולל הנחה ${money(it.discount)}</div>` : ''}</div>`).join('');
+      ${it.discount ? `<div class="dsc">כולל הנחה ${money(it.discount)}</div>` : ''}
+      ${(() => { if (!r.store || unk(it.name)) return ''; const q = it.qty || 1, up = it.unitPrice ?? ((it.price || 0) - (it.discount || 0)) / q;
+        const {list} = it.barcode && S.px['b:' + it.barcode] ? {list: S.px['b:' + it.barcode]} : pxForName(it.name);
+        const m = byChain(list), ch = chainOf(r.store); let best = null;
+        for (const c in m) if (c !== ch && (!best || m[c].p < best.p)) best = m[c];
+        return best && up && best.p < up * 0.97 ? `<div class="cheapr">ב${esc(best.s)} זה עלה ${money(best.p)} ליחידה (כאן ${money(up)})</div>` : ''; })()}</div>`).join('');
   modal(`<h3>בדיקת הקבלה</h3>
     <div id="rCheck" class="rcheck"></div>
     ${!r.aiRead ? `<div class="tip" style="margin-bottom:6px">זה זיהוי בסיסי בתוך הטלפון – בקבלות הוא מפספס הרבה. לקריאה מדויקת מכניסים <b>מפתח Gemini</b> בהגדרות. <button class="link-btn" id="rRaw">הטקסט שזוהה</button></div>` : ''}
@@ -1460,6 +1573,7 @@ function saveReceiptAsTrip(r){
   S.archive.push({id: uid(), date: r.date, ts: Date.now(), total: r.total, store: r.store, heb: hebDate(fromYmd(r.date)), items, receipt: r.items});
   S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
   applyReceiptLearning(r.items, r.date, r.store, true);
+  rebuildPx();
   if (r.store && !S.stores.includes(r.store)) S.stores.unshift(r.store);
   save(); renderAll();
   toast('הקבלה נשמרה בארכיון', 'ביטול', () => { S = JSON.parse(snap); save(); renderAll(); });
@@ -1476,7 +1590,7 @@ function attachReceiptToTrip(t, r){
   matchReceipt(t.items, r.items);
   t.items.forEach(i => { if (i.unitPrice != null) learnPrice(i.name, i.unitPrice, t.date, t.store, i.cat); });
   applyReceiptLearning(r.items, t.date, t.store, false);
-  save(); renderAll(); toast('הקבלה צורפה לקנייה');
+  rebuildPx(); save(); renderAll(); toast('הקבלה צורפה לקנייה');
 }
 
 /* ---------- עריכת פריט ---------- */
@@ -1499,7 +1613,10 @@ function openEdit(id){
     <input class="in" id="eWho" value="${esc(it.who||'')}" placeholder="למשל: דניאל">
     <label class="f">מחלקה (המערכת תזכור את הבחירה)</label>
     <div class="catgrid" id="eCats">${CATS.map(c => `<button data-c="${c.id}" class="${c.id===cat?'on':''}"><span class="dot" style="background:${c.color}"></span>${c.name}</button>`).join('')}</div>
-    ${lp ? `<div class="pricehint">מחיר אחרון: <b>${money(lp.p)}</b>${lp.s ? ' ב' + esc(lp.s) : ''} · ${gdate(fromYmd(lp.d))}</div>` : ''}
+    ${(() => { const {list, approx} = pxForName(it.name), m = byChain(list), ks = Object.keys(m);
+      if (!ks.length) return lp ? `<div class="pricehint">מחיר אחרון: <b>${money(lp.p)}</b>${lp.s ? ' ב' + esc(lp.s) : ''} · ${gdate(fromYmd(lp.d))}</div>` : '';
+      const mn = Math.min(...ks.map(c => m[c].p));
+      return `<div class="pricehint"><b>מחירים לפי חנות</b>${approx ? ' (לפי ' + esc(list[list.length-1].n) + ')' : ''}${ks.sort((a, b) => m[a].p - m[b].p).map(c => `<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(c)}${m[c].p === mn && ks.length > 1 ? ' <b style="color:#1b8a4c">· הכי זול</b>' : ''}</span><span>${money(m[c].p)} · ${gdate(fromYmd(m[c].d))}</span></div>`).join('')}</div>`; })()}
     <div class="btns"><button class="btn r" id="eDel">מחיקה</button><button class="btn p" id="eSave">שמירה</button></div>`, sh => {
     const q = sh.querySelector('#eQty');
     let newImg = null, rmImg = false;
@@ -1685,7 +1802,7 @@ $('#v-arch').addEventListener('click', e => {
   const b = e.target.closest('[data-ta]');
   if (!b){ card.classList.toggle('open'); return; }
   const a = b.dataset.ta;
-  if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?')){ preSnap(); S.archive = S.archive.filter(x => x !== t); save(); renderAll(); } }
+  if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?')){ preSnap(); S.archive = S.archive.filter(x => x !== t); rebuildPx(); save(); renderAll(); } }
   if (a === 'again'){ addItems(t.items.map(i => ({name: i.name, qty: i.qty, unit: i.unit, cat: i.cat})), {noAsk: true}); switchView('list'); }
   if (a === 'rcp') scanReceipt(r => attachReceiptToTrip(t, r));
   if (a === 'fix'){
@@ -1694,7 +1811,7 @@ $('#v-arch').addEventListener('click', e => {
       t.store = r.store; t.date = r.date; t.heb = hebDate(fromYmd(r.date)); t.total = r.total; t.receipt = r.items;
       if (onlyReceipt) t.items = r.items.map(i => ({name: i.name, qty: i.qty, unit: '', cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), price: i.price, unitPrice: i.unitPrice, barcode: i.barcode || null}));
       S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
-      save(); renderAll(); toast('הקבלה עודכנה');
+      rebuildPx(); save(); renderAll(); toast('הקבלה עודכנה');
     });
   }
   if (a === 'total'){
@@ -1736,8 +1853,34 @@ function computeStats(){
     .map(L => ({name: L.name, cat: CATMAP[L.cat]?.name || 'שונות', bought: L.bought, every: avgInterval(L), price: L.prices && L.prices.length ? L.prices[L.prices.length-1].p : null}));
   return {total, week, month, hmonth, hmk, avgWeek, avgTrip, tripsPerWeek, trips: tr.length, wk, gmonths, hmonths, top, missingTotals: tr.length - withT.length};
 }
+function priceCompareBox(){
+  const prods = [];
+  for (const k in S.px){
+    const a = S.px[k], m = byChain(a), ks = Object.keys(m);
+    if (ks.length < 2) continue;
+    const ps = ks.map(c => m[c].p), mn = Math.min(...ps), mx = Math.max(...ps);
+    const nm = k.startsWith('b:') && S.bc[k.slice(2)] ? S.bc[k.slice(2)] : a[a.length-1].n;
+    prods.push({k, nm, m, ks, mn, mx, save: Math.round((mx - mn) / mx * 100)});
+  }
+  prods.sort((a, b) => b.save - a.save);
+  const chains = new Set(); Object.values(S.px).forEach(a => a.forEach(x => chains.add(x.s)));
+  let html = `<div class="sec-t">השוואת מחירים בין חנויות</div>`;
+  if (!prods.length){
+    return html + `<div class="box" style="font-size:14.5px;line-height:1.7;color:#41524a">${chains.size ? `יש מחירים מ${chains.size === 1 ? 'חנות אחת' : chains.size + ' חנויות'} (${esc([...chains].join(', '))}).` : 'עדיין אין מחירים.'}
+      כשתסרוק קבלה מחנות נוספת, יופיע כאן כמה כל מוצר עולה בכל מקום ואיפה הכי זול.</div>`;
+  }
+  // סיכום: באיזו רשת זול יותר ברוב המוצרים
+  const wins = {}; prods.forEach(p => { const c = p.ks.find(c => p.m[c].p === p.mn); wins[c] = (wins[c] || 0) + 1; });
+  const top = Object.entries(wins).sort((a, b) => b[1] - a[1])[0];
+  html += `<div class="box" style="margin-bottom:8px;font-size:14.5px">${prods.length} מוצרים נמצאו ביותר מחנות אחת. <b>${esc(top[0])}</b> זולה יותר ב־${top[1]} מהם.</div>
+    <input class="in" id="pcSearch" placeholder="חיפוש מוצר..." style="margin-bottom:8px;font-size:15px">
+    <div id="pcList">${prods.map(p => `<div class="trip pc" data-n="${esc(key(p.nm))}"><div class="top"><div class="d">${esc(p.nm)}</div>${p.save ? `<div class="t" style="font-size:14px">עד ${p.save}% הפרש</div>` : ''}</div>
+      <div style="margin-top:6px">${p.ks.sort((a, b) => p.m[a].p - p.m[b].p).map(c => `<div class="rcp"><span>${esc(c)}${p.m[c].p === p.mn ? ' <b style="color:#1b8a4c">· הכי זול</b>' : ''}</span><span>${money(p.m[c].p)} <small style="color:#7a8a82">${gdate(fromYmd(p.m[c].d))}</small></span></div>`).join('')}</div></div>`).join('')}</div>`;
+  return html;
+}
 function renderStats(){
   const box = $('#v-stats'), st = computeStats(), now = new Date();
+  setTimeout(() => { const si = $('#pcSearch'); if (si) si.oninput = () => { const q = key(si.value); document.querySelectorAll('.pc').forEach(el => el.style.display = !q || el.dataset.n.includes(q) ? '' : 'none'); }; }, 0);
   if (!S.archive.length){
     box.innerHTML = `<div class="empty-st">כאן יופיע החשבון של הבית:<br>כמה יוצא בשבוע, בחודש ובחודש העברי, ממוצע לקנייה ומה קונים הכי הרבה.<br><br>הנתונים מתחילים להצטבר מהקנייה הראשונה שתסיימו.</div>${exportBox()}`;
     return;
@@ -1749,7 +1892,8 @@ function renderStats(){
       <text class="bar-l" x="${x+(bw-14)/2}" y="128" text-anchor="middle">${w.label}</text>
       ${w.v ? `<text class="bar-v" x="${x+(bw-14)/2}" y="${108-h}" text-anchor="middle">${Math.round(w.v)}</text>` : ''}`;
   }).join('');
-  box.innerHTML = `
+  box.innerHTML = priceCompareBox() + `
+    <div class="sec-t">ההוצאות שלך</div>
     <div class="stat-grid">
       <div class="stat"><div class="l">השבוע</div><div class="v">${money(st.week)}</div><div class="s">מיום ראשון</div></div>
       <div class="stat"><div class="l">${esc(st.hmk)}</div><div class="v">${money(st.hmonth)}</div><div class="s">חודש עברי</div></div>
@@ -1817,6 +1961,11 @@ async function renderSettings(){
       <div class="set-row"><div class="tx">הוספה אוטומטית אחרי דיבור<small>כבוי = הטקסט נכנס לשורה ואפשר לתקן לפני הוספה</small></div><label class="sw"><input type="checkbox" id="sVoice" ${s.voiceAuto?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">השם שלי<small>מופיע כששולחים רשימה למישהו</small></div><input class="in" id="sName" style="width:140px;font-size:15px;padding:8px" value="${esc(s.myName)}"></div>
     </div>
+    <div class="sec-t">השוואת מחירים</div>
+    <div class="set">
+      <div class="set-row"><div class="tx">התראה בזמן קנייה<small>כשמסמנים שקניתם מוצר שזול יותר בחנות אחרת (צריך לבחור "איפה קונים" ברשימה)</small></div><label class="sw"><input type="checkbox" id="sAlert" ${s.priceAlert?'checked':''}><span></span></label></div>
+      <div class="set-row"><div class="tx">להתריע מהפרש של<small>אחוז מינימלי כדי שלא יציק על אגורות</small></div><input class="in" id="sPct" inputmode="numeric" style="width:80px;font-size:15px;padding:8px;text-align:center" value="${s.alertPct ?? 5}"></div>
+    </div>
     <div class="sec-t">זיהוי חכם (קבלות וכתב יד)</div>
     <div class="set"><div class="set-row" style="display:block"><div class="tx">מפתח Gemini
       <small>חינמי מ-Google AI Studio (aistudio.google.com ← Get API key). נשמר רק בטלפון שלך. בלי מפתח, קבלות נקראות בזיהוי טקסט פשוט ופחות מדויק.</small></div>
@@ -1837,6 +1986,8 @@ async function renderSettings(){
   $('#sDel').onchange = e => { S.settings.swipeDel = e.target.checked; save(); };
   $('#sVoice').onchange = e => { S.settings.voiceAuto = e.target.checked; save(); };
   $('#sName').onchange = e => { S.settings.myName = norm(e.target.value); save(); };
+  $('#sAlert').onchange = e => { S.settings.priceAlert = e.target.checked; save(); };
+  $('#sPct').onchange = e => { const v = parseFloat(e.target.value); S.settings.alertPct = isNaN(v) ? 5 : Math.max(0, v); save(); };
   $('#sKey').onchange = e => { S.settings.aiKey = e.target.value.trim(); save(); toast(S.settings.aiKey ? 'המפתח נשמר' : 'המפתח הוסר'); };
   $('#sModel').onchange = e => { S.settings.aiModel = e.target.value.trim() || 'gemini-3.5-flash'; save(); };
   $('#impBtn').onclick = () => $('#importFile').click();
@@ -1976,7 +2127,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 /* ---------- הפעלה ---------- */
 (async function init(){
-  try { migrateArchive(); save(); } catch(_) {}
+  try { migrateArchive(); if (!S.px || !S.pxBuilt) rebuildPx(); save(); } catch(_) {}
   const d = new Date();
   $('#hdate').textContent = `${DAYS[d.getDay()]} · ${hebDate(d) || gdate(d)}`;
   renderAll();
