@@ -348,11 +348,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.6';
+const VERSION = '2.7';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'חיבור לאפליקציית "העוגות של החיים" – מצרך שחסר במתכון נכנס בלחיצה למזכר "לא לשכוח"',
   'עדכון אוטומטי – מעכשיו כל גרסה חדשה מגיעה לבד',
   'מזכר "לא לשכוח" – מוצר שעומד להיגמר נשמר בצד, וכשמתחילים רשימה הוא קופץ ומזכיר',
   'חודש החשבון לפי תאריך שאתם בוחרים (למשל מה-1 עד ה-1) או לפי חודש עברי',
@@ -935,12 +936,49 @@ function addMemo(parsed){
     const name = norm(p.name); if (!name) continue;
     const ex = S.memo.find(m => key(m.name) === key(name));
     if (ex){ if (p.qty != null){ ex.qty = p.qty; ex.unit = p.unit || ''; } }
-    else S.memo.push({id: uid(), name, qty: p.qty ?? null, unit: p.unit || '', cat: categorize(name), t: Date.now()});
+    else S.memo.push({id: uid(), name, qty: p.qty ?? null, unit: p.unit || '', cat: categorize(name), t: Date.now(), from: p.from || ''});
     n++;
   }
   save(); renderAll();
   toast(n === 1 ? `"${parsed[0].name}" נשמר במזכר` : `${n} מוצרים נשמרו במזכר`, 'ביטול', () => { S.memo = JSON.parse(snap); save(); renderAll(); });
 }
+/* ---------- חיבור ל"העוגות של החיים": מצרכים חסרים מגיעים למזכר ---------- */
+const INBOX = 'chai_sal_inbox';
+function takeInbox(list){
+  S.inSeen = S.inSeen || [];
+  const fresh = (list || []).filter(x => x && x.name && !S.inSeen.includes(x.id));
+  if (!fresh.length) return 0;
+  S.inSeen = S.inSeen.concat(fresh.map(x => x.id)).slice(-400);
+  S.memo = S.memo || [];
+  for (const x of fresh){
+    const name = norm(x.name); if (!name) continue;
+    const ex = S.memo.find(m => key(m.name) === key(name));
+    if (ex){ if (x.from && !(ex.from || '').includes(x.from)) ex.from = ex.from ? ex.from + ', ' + x.from : x.from; }
+    else S.memo.push({id: uid(), name, qty: null, unit: '', cat: categorize(name), t: x.t || Date.now(), from: x.from || ''});
+  }
+  save(); renderAll();
+  return fresh.length;
+}
+function importInbox(){
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(INBOX) || '[]'); } catch(_){}
+  try { localStorage.removeItem(INBOX); } catch(_){}
+  return takeInbox(list);
+}
+function checkMemoLink(){
+  const h = location.hash;
+  if (!h.startsWith('#memo=')) return 0;
+  history.replaceState({v: 'list'}, '', location.pathname + location.search);
+  try { const d = JSON.parse(b64dec(h.slice(6))); return takeInbox((d.i || []).map(a => ({id: a[0], name: a[1], from: d.f || '', t: Date.now()}))); } catch(_){ return 0; }
+}
+function inboxArrived(n){
+  if (!n) return;
+  toast(n === 1 ? 'מצרך מ"העוגות של החיים" נכנס למזכר' : `${n} מצרכים מ"העוגות של החיים" נכנסו למזכר`);
+  setTimeout(() => { if (!$('#ov')) memoPopup(); }, 700);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) inboxArrived(importInbox()); });
+window.addEventListener('storage', e => { if (e.key === INBOX && e.newValue) inboxArrived(importInbox()); });
+window.addEventListener('hashchange', () => inboxArrived(checkMemoLink()));
 function memoToList(ids){
   const sel = (S.memo || []).filter(m => !ids || ids.includes(m.id));
   if (!sel.length) return;
@@ -953,12 +991,12 @@ function renderMemoCard(){
   const box = $('#memoBox'); if (!box) return;
   if (!m.length){ box.innerHTML = memoMode ? '<div class="memo-card" style="font-size:14px;color:#7a4b00">המזכר ריק. כותבים או אומרים כאן מוצר שעומד להיגמר – והוא יחכה לקנייה הבאה.</div>' : ''; return; }
   box.innerHTML = `<div class="memo-card"><h4><span>במזכר – לא לשכוח (${m.length})</span><button class="mbtn" id="memoAll">הכול לרשימה</button></h4>
-    ${m.map(x => `<div class="mm"><span>${esc(x.name)}${qtyLabel(x) ? ' <small>' + esc(qtyLabel(x)) + '</small>' : ''} <small>· ${memoAge(x.t)}</small></span><button class="mbtn x" data-mdel="${x.id}">✕</button><button class="mbtn" data-mgo="${x.id}">לרשימה</button></div>`).join('')}</div>`;
+    ${m.map(x => `<div class="mm"><span>${esc(x.name)}${qtyLabel(x) ? ' <small>' + esc(qtyLabel(x)) + '</small>' : ''} <small>· ${memoAge(x.t)}${x.from ? ' · ל' + esc(x.from) : ''}</small></span><button class="mbtn x" data-mdel="${x.id}">✕</button><button class="mbtn" data-mgo="${x.id}">לרשימה</button></div>`).join('')}</div>`;
 }
 function memoPopup(){
   const m = S.memo || []; if (!m.length) return;
   modal(`<h3>לא לשכוח!</h3><p style="margin-top:0">שמרת במזכר ${m.length === 1 ? 'מוצר' : m.length + ' מוצרים'} לקנייה הבאה:</p>
-    <div class="selist">${m.map(x => `<label><input type="checkbox" value="${x.id}" checked>${esc(x.name)} <small style="color:#7a8a82">${esc(qtyLabel(x))} · ${memoAge(x.t)}</small></label>`).join('')}</div>
+    <div class="selist">${m.map(x => `<label><input type="checkbox" value="${x.id}" checked>${esc(x.name)} <small style="color:#7a8a82">${esc(qtyLabel(x))} · ${memoAge(x.t)}${x.from ? ' · ל' + esc(x.from) : ''}</small></label>`).join('')}</div>
     <div class="btns"><button class="btn" data-close>אחר כך</button><button class="btn p" id="mpGo">להעביר לרשימה</button></div>`, sh => {
     sh.querySelector('#mpGo').onclick = () => { const ids = [...sh.querySelectorAll('input:checked')].map(x => x.value); closeModal(); memoToList(ids); };
   });
@@ -2987,6 +3025,8 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
     if (hadData) modal(`<h3>מה חדש בסל חכם ${VERSION}</h3><ul class="whatsnew">${WHATSNEW.map(w => `<li>${w}</li>`).join('')}</ul><div class="btns"><button class="btn p" data-close>מעולה</button></div>`);
   }
   checkIncoming();
+  const fromCakes = importInbox() + checkMemoLink();
+  if (fromCakes) toast(fromCakes === 1 ? 'מצרך מ"העוגות של החיים" נכנס למזכר' : `${fromCakes} מצרכים מ"העוגות של החיים" נכנסו למזכר`);
   setTimeout(() => checkUpdate(true), 2500);
   if ((S.memo || []).length && !$('#ov') && !location.hash) setTimeout(() => { if (!$('#ov')) memoPopup(); }, 900);
 })();
