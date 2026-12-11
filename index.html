@@ -280,6 +280,18 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 #updBar{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:10px;right:10px;z-index:60;background:#1f5c42;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:14.5px;max-width:620px;margin:0 auto}
 #updBar span{flex:1}#updBar button{border:0;background:#ffd166;color:#3a2c00;border-radius:10px;padding:8px 12px;font:inherit;font-weight:800}
 .whatsnew li{margin:6px 0;line-height:1.55}
+.greet{text-align:center;padding-top:6px}
+.greet svg{display:block;margin:0 auto 6px}
+.greet h3{font-size:24px;margin:4px 0 6px;color:#1f5c42}
+.greet .gl{font-size:16.5px;line-height:1.6;color:#3d4a44;margin:0 0 10px}
+.greet .shab{background:linear-gradient(180deg,#fff8e6,#fdf0cf);border:1.5px solid #e9c46a;border-radius:16px;padding:12px;margin:10px 0 4px}
+.greet .shab b{display:block;font-size:21px;color:#8a5a00;margin-bottom:4px;letter-spacing:.5px}
+.greet .shab p{margin:0 0 8px;color:#6b4d10;font-size:15px}
+.greet .sq{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.greet .sq button{border:1.5px solid #e0b75a;background:#fff;border-radius:20px;padding:6px 12px;font:inherit;font-size:14px;color:#7a4b00;font-weight:700}
+.greet .sq button.ok{background:#2e7d5b;border-color:#2e7d5b;color:#fff}
+.greet.bless h3{color:#a8740a;font-size:27px}
+.greet .tot{font-size:15px;color:#5b6b63;margin-top:-4px}
 </style>
 </head>
 <body>
@@ -348,11 +360,13 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.7';
+const VERSION = '2.8';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'ברכות ואיחולים: ברכה לקנייה מהנה בפתיחה, ו"שפע ברכה" בסיום הקנייה',
+  'תזכורת לשבת בכל קנייה – ומרביעי עד שישי "לכבוד שבת קודש", עם הוספה מהירה של חלות, יין ונרות',
   'חיבור לאפליקציית "העוגות של החיים" – מצרך שחסר במתכון נכנס בלחיצה למזכר "לא לשכוח"',
   'עדכון אוטומטי – מעכשיו כל גרסה חדשה מגיעה לבד',
   'מזכר "לא לשכוח" – מוצר שעומד להיגמר נשמר בצד, וכשמתחילים רשימה הוא קופץ ומזכיר',
@@ -1009,7 +1023,10 @@ function addFromInput(){
   if (memoMode) addMemo(parsed); else addItems(parsed);
   inp.value = ''; autoGrow(); updatePreview();
   // מתחילים רשימה חדשה – מזכירים את מה שבמזכר
-  if (!memoMode && wasEmpty && (S.memo || []).length) setTimeout(memoPopup, 500);
+  if (!memoMode && wasEmpty){
+    const mm = () => { if ((S.memo || []).length) memoPopup(); };
+    setTimeout(() => { if (!$('#ov')) maybeGreet(mm); }, 500);
+  }
 }
 function markBought(id, how, scr){
   const it = S.list.find(i => i.id === id); if (!it) return;
@@ -1424,7 +1441,9 @@ function finishTrip(total, store, date, receipt){
   S.stores = S.stores.slice(0, 15);
   S.list = S.list.filter(i => i.st === 'open');
   save(); renderAll();
-  toast(total == null ? 'הקנייה נשמרה (אפשר להוסיף סכום בארכיון)' : `הקנייה נשמרה · ${money(total)}`, 'ביטול', () => { S = JSON.parse(snap); save(); renderAll(); });
+  const undoT = () => { S = JSON.parse(snap); save(); renderAll(); toast('הקנייה בוטלה'); };
+  if (greetOn()) setTimeout(() => showBlessing(total, undoT), 250);
+  else toast(total == null ? 'הקנייה נשמרה (אפשר להוסיף סכום בארכיון)' : `הקנייה נשמרה · ${money(total)}`, 'ביטול', undoT);
 }
 function applyReceiptLearning(rItems, date, store, asBought){
   for (const r of rItems){
@@ -1908,7 +1927,9 @@ function saveReceiptAsTrip(r){
   rebuildPx();
   if (r.store && !S.stores.includes(r.store)) S.stores.unshift(r.store);
   save(); renderAll();
-  toast('הקבלה נשמרה בארכיון', 'ביטול', () => { S = JSON.parse(snap); save(); renderAll(); });
+  const undoT = () => { S = JSON.parse(snap); save(); renderAll(); toast('בוטל'); };
+  if (greetOn()) setTimeout(() => showBlessing(null, undoT, 'הקבלה נשמרה בארכיון'), 250);
+  else toast('הקבלה נשמרה בארכיון', 'ביטול', undoT);
 }
 function attachReceiptToTrip(t, r){
   const onlyReceipt = t.receipt && t.items.length === t.receipt.length && t.items.every((x, i) => x.name === t.receipt[i].name);
@@ -2751,6 +2772,7 @@ async function renderSettings(){
         <div class="seg" id="segCheck"><button data-v="strike" class="${s.check==='strike'?'on':''}">נשאר עם קו</button><button data-v="hide" class="${s.check==='hide'?'on':''}">נעלם לעגלה</button></div>
         <small>החלקה ימינה תמיד מעבירה לעגלה. בפנקס – מעבירים קו עם האצבע.</small></div></div>
       <div class="set-row"><div class="tx">החלקה שמאלה מוחקת מוצר<small>עם אפשרות ביטול</small></div><label class="sw"><input type="checkbox" id="sDel" ${s.swipeDel?'checked':''}><span></span></label></div>
+      <div class="set-row"><div class="tx">ברכות ואיחולים<small>ברכה בפתיחה, תזכורת לכבוד שבת, ואיחול שפע בסיום קנייה</small></div><label class="sw"><input type="checkbox" id="sGreet" ${s.greet !== false?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">האזנה רציפה בדיבור<small>כל הפסקה קטנה = מוצר חדש, עד שלוחצים שוב על המיקרופון (או 6 שניות שקט)</small></div><label class="sw"><input type="checkbox" id="sCont" ${s.voiceCont !== false?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">הוספה אוטומטית אחרי דיבור<small>כבוי = הטקסט נכנס לשורה ואפשר לתקן לפני הוספה</small></div><label class="sw"><input type="checkbox" id="sVoice" ${s.voiceAuto?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">השם שלי<small>מופיע כששולחים רשימה למישהו</small></div><input class="in" id="sName" style="width:140px;font-size:15px;padding:8px" value="${esc(s.myName)}"></div>
@@ -2787,6 +2809,7 @@ async function renderSettings(){
   $('#sDel').onchange = e => { S.settings.swipeDel = e.target.checked; save(); };
   $('#sVoice').onchange = e => { S.settings.voiceAuto = e.target.checked; save(); };
   $('#sCont').onchange = e => { S.settings.voiceCont = e.target.checked; save(); };
+  $('#sGreet').onchange = e => { S.settings.greet = e.target.checked; save(); };
   $('#sName').onchange = e => { S.settings.myName = norm(e.target.value); save(); };
   $('#segMonth').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.monthMode = b.dataset.v; save(); renderSettings(); };
   const sc = $('#sCycle'); if (sc) sc.onchange = e => { S.settings.cycleDay = +e.target.value; save(); toast('החודש יחושב מה-' + e.target.value + ' עד ה-' + e.target.value); };
@@ -2911,6 +2934,58 @@ $('#camBtn').addEventListener('click', () => {
   });
 });
 
+
+/* ---------- ברכות, שבת ואיחולים ---------- */
+const GREET_HI = ['קנייה מהנה!','קנייה נעימה ומוצלחת!','שתמצאו הכול, ובמבצע!','בהצלחה בסופר!','קנייה קלה, מהירה ומשמחת!','שהעגלה תתמלא והכיס ירגיש טוב!','יום נפלא וקנייה מוצלחת!'];
+const GREET_LINE = ['שיהיה שפע בבית ושמחה סביב השולחן.','מי שמכין רשימה – חוסך זמן, כסף ועצבים.','הכי טעים זה כשקונים באהבה למשפחה.','תורים קצרים, מבצעים טובים ועגלה עם גלגלים ישרים.','שכל מה שתקנו היום יביא בריאות וברכה.','קונים בשמחה – מבשלים בשמחה – אוכלים בשמחה.','אל תשכחו להנות גם מהדרך.'];
+const BLESS_HI = ['שפע ברכה!','בשעה טובה!','שפע והצלחה!','בתיאבון ובבריאות!','שיהיה בשפע!'];
+const BLESS_LINE = ['שתמיד יהיה לכם במה לברך, ושהמקרר יהיה מלא כל השבוע.','שכל מה שקניתם יביא בריאות, שמחה ושובע לכל המשפחה.','שהשפע ימשיך לזרום לבית שלכם, תמיד ובקלות.','בתיאבון! שתאכלו לשובע ותברכו בשמחה.','שהקנייה הבאה תהיה עוד יותר זולה ועוד יותר שמחה.','שה׳ ישלח ברכה בכל מעשי ידיכם, ובכל מה שבסל.'];
+const SHAB_ITEMS = ['חלות','יין לקידוש','נרות שבת','דגים','עוגה','פירות'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const SVG_CANDLES = '<svg viewBox="0 0 120 70" width="110" height="64"><defs><radialGradient id="fl" cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#ffb703"/><stop offset="1" stop-color="#fb8500" stop-opacity="0"/></radialGradient></defs><ellipse cx="42" cy="14" rx="9" ry="13" fill="url(#fl)"/><ellipse cx="78" cy="14" rx="9" ry="13" fill="url(#fl)"/><path d="M42 8c3 5 3 9 0 12c-3-3-3-7 0-12z" fill="#ffd166"/><path d="M78 8c3 5 3 9 0 12c-3-3-3-7 0-12z" fill="#ffd166"/><rect x="37" y="24" width="10" height="30" rx="2" fill="#fffaf0" stroke="#e0c690"/><rect x="73" y="24" width="10" height="30" rx="2" fill="#fffaf0" stroke="#e0c690"/><path d="M30 54h24l-4 8H34zM66 54h24l-4 8H70z" fill="#c9a227"/><rect x="20" y="63" width="80" height="4" rx="2" fill="#b08a1e"/></svg>';
+const SVG_CART = '<svg viewBox="0 0 120 70" width="110" height="64" fill="none" stroke="#2e7d5b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 14h12l9 32h44l8-24H35"/><circle cx="45" cy="56" r="5" fill="#2e7d5b"/><circle cx="78" cy="56" r="5" fill="#2e7d5b"/><path d="M98 10l3 6 6 1-5 4 1 6-5-3-5 3 1-6-5-4 6-1z" fill="#ffd166" stroke="#e0a800" stroke-width="2"/></svg>';
+const SVG_WHEAT = '<svg viewBox="0 0 120 70" width="110" height="64"><g fill="#e3b23c" stroke="#b8860b" stroke-width="1"><path d="M60 66V12" stroke="#b8860b" stroke-width="2.5" fill="none"/>' + [14,24,34,44].map(y => `<ellipse cx="53" cy="${y}" rx="4" ry="8" transform="rotate(-30 53 ${y})"/><ellipse cx="67" cy="${y}" rx="4" ry="8" transform="rotate(30 67 ${y})"/>`).join('') + '<ellipse cx="60" cy="7" rx="3.5" ry="7"/><path d="M40 66V30M80 66V30" stroke="#b8860b" stroke-width="2" fill="none"/>' + [32,42].map(y => `<ellipse cx="35" cy="${y}" rx="3" ry="6" transform="rotate(-30 35 ${y})"/><ellipse cx="45" cy="${y}" rx="3" ry="6" transform="rotate(30 45 ${y})"/><ellipse cx="75" cy="${y}" rx="3" ry="6" transform="rotate(-30 75 ${y})"/><ellipse cx="85" cy="${y}" rx="3" ry="6" transform="rotate(30 85 ${y})"/>`).join('') + '</g></svg>';
+// לפי היום בשבוע: א׳–ג׳ תזכורת, ד׳–ו׳ "לכבוד שבת קודש", שבת – שבוע טוב
+function shabbatInfo(d){
+  d = d || new Date(); const w = d.getDay();
+  if (w === 6) return null;
+  if (w >= 3) return {title: 'לכבוד שבת קודש', text: w === 5 ? 'ערב שבת היום – עוד משהו קטן לכבוד שבת?' : 'השבת מתקרבת – מה קונים לכבוד שבת?', big: true};
+  return {title: 'אל תשכחו לקנות משהו לשבת', text: 'גם קנייה באמצע השבוע יכולה להיות לכבוד שבת.', big: false};
+}
+function greetOn(){ return S.settings.greet !== false; }
+function showGreeting(then){
+  if (!greetOn()){ if (then) then(); return; }
+  S.lastGreet = Date.now(); save();
+  const d = new Date(), w = d.getDay(), sh = shabbatInfo(d);
+  let hi = pick(GREET_HI), line = pick(GREET_LINE);
+  if (w === 6){ hi = 'שבוע טוב ומבורך!'; line = 'שיהיה שבוע של בריאות, פרנסה ושפע.'; }
+  else if (w === 0 && Math.random() < .5) hi = 'שבוע טוב! ' + pick(GREET_HI);
+  const hol = (typeof nextHoliday === 'function') ? nextHoliday(10) : null;
+  const holTx = hol ? `<p class="gl" style="font-size:15px;color:#8a5a00">${hol.inDays === 1 ? 'מחר' : 'בעוד ' + hol.inDays + ' ימים'} ${esc(hol.name)} – חג שמח!</p>` : '';
+  const shabBox = sh ? `<div class="shab"><b>${sh.title}</b><p>${sh.text}</p><div class="sq">${SHAB_ITEMS.map(x => `<button data-sa="${esc(x)}"${S.list.some(i => i.st === 'open' && key(i.name) === key(x)) ? ' class="ok"' : ''}>${esc(x)}</button>`).join('')}</div></div>` : '';
+  modal(`<div class="greet">${sh && sh.big ? SVG_CANDLES : SVG_CART}<h3>${hi}</h3><p class="gl">${line}</p>${holTx}${shabBox}</div>
+    <div class="btns"><button class="btn p" id="grGo">יאללה, מתחילים</button></div>`, el => {
+    el.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => {
+      if (b.classList.contains('ok')) return;
+      addItems(parseText(b.dataset.sa)); b.classList.add('ok');
+    });
+    el.querySelector('#grGo').onclick = () => { closeModal(); if (then) setTimeout(then, 350); };
+  });
+}
+// פעם בכמה שעות – לא בכל פתיחה קטנה
+function maybeGreet(then){
+  if (greetOn() && Date.now() - (S.lastGreet || 0) > 3 * 3600e3) showGreeting(then);
+  else if (then) then();
+}
+function showBlessing(total, undo, note){
+  const w = new Date().getDay();
+  const extra = w >= 3 && w <= 5 ? '<p class="gl" style="color:#8a5a00;font-weight:700">שבת שלום ומבורכת!</p>' : '';
+  modal(`<div class="greet bless">${SVG_WHEAT}<h3>${pick(BLESS_HI)}</h3><p class="tot">${note || (total != null ? `הקנייה נשמרה · ${money(total)}` : 'הקנייה נשמרה (אפשר להוסיף סכום בארכיון)')}</p><p class="gl">${pick(BLESS_LINE)}</p>${extra}</div>
+    <div class="btns">${undo ? '<button class="btn" id="blUndo">ביטול</button>' : ''}<button class="btn p" data-close>אמן!</button></div>`, el => {
+    const u = el.querySelector('#blUndo'); if (u) u.onclick = () => { closeModal(); undo(); };
+  });
+}
+
 /* ---------- חלון וטוסט ---------- */
 let modalPushed = false, ignorePop = false;
 const BACK_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
@@ -3028,7 +3103,11 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
   const fromCakes = importInbox() + checkMemoLink();
   if (fromCakes) toast(fromCakes === 1 ? 'מצרך מ"העוגות של החיים" נכנס למזכר' : `${fromCakes} מצרכים מ"העוגות של החיים" נכנסו למזכר`);
   setTimeout(() => checkUpdate(true), 2500);
-  if ((S.memo || []).length && !$('#ov') && !location.hash) setTimeout(() => { if (!$('#ov')) memoPopup(); }, 900);
+  setTimeout(() => {
+    if ($('#ov') || location.hash) return;
+    const mm = () => { if ((S.memo || []).length && !$('#ov')) memoPopup(); };
+    if (hadData || (S.memo || []).length) maybeGreet(mm); else mm();
+  }, 900);
 })();
 </script>
 </body>
