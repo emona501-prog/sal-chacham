@@ -279,6 +279,10 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 .memo-card .mm span{flex:1}.memo-card .mm small{color:#9a7a3a}
 #updBar{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:10px;right:10px;z-index:60;background:#1f5c42;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:14.5px;max-width:620px;margin:0 auto}
 #updBar span{flex:1}#updBar button{border:0;background:#ffd166;color:#3a2c00;border-radius:10px;padding:8px 12px;font:inherit;font-weight:800}
+#syncDot{display:none;width:9px;height:9px;border-radius:50%;vertical-align:middle;margin-right:4px;background:#9fe3bf}
+#syncDot.on{display:inline-block}#syncDot.busy{background:#ffd166;animation:pl 1s infinite}#syncDot.err{background:#ff8a80}
+@keyframes pl{50%{opacity:.35}}
+.mbtn.on{background:#2e7d5b;color:#fff;border-color:#2e7d5b}
 .whatsnew li{margin:6px 0;line-height:1.55}
 .greet{text-align:center;padding-top:6px}
 .greet svg{display:block;margin:0 auto 6px}
@@ -298,7 +302,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 <header>
   <button class="hback" id="hBack" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   <div>
-    <h1>סל חכם</h1>
+    <h1>סל חכם <span id="syncDot" title="חשבון משותף"></span></h1>
     <div class="sub" id="hdate"></div>
   </div>
   <button class="hbtn" id="shareBtn" aria-label="שליחת הרשימה">
@@ -360,11 +364,13 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '2.9';
+const VERSION = '3.0';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'חשבון משותף – בני זוג (או כל המשפחה) על אותה רשימה, אותו ארכיון ואותו חשבון הוצאות, מתעדכן אצל כולם',
+  'אנשי קשר לשליחה: מקריאים את הרשימה, אומרים "שלח" – והיא יוצאת בוואטסאפ לאיש הקשר הראשי',
   'ברכות של שפע, אמונה וחיזוק – בפתיחת האפליקציה ובסיום כל קנייה',
   'ברכות ואיחולים: ברכה לקנייה מהנה בפתיחה, ו"שפע ברכה" בסיום הקנייה',
   'תזכורת לשבת בכל קנייה – ומרביעי עד שישי "לכבוד שבת קודש", עם הוספה מהירה של חלות, יין ונרות',
@@ -461,6 +467,7 @@ const UNITS = new Set(['קילו','ק"ג','קג','ק״ג','קילוגרם','גר
 /* ---------- אחסון + גיבוי ---------- */
 function defaults(){return {v:1,list:[],archive:[],learn:{},catOv:{},stores:[],bc:{},settings:{check:'strike',swipeDel:true,voiceAuto:true,view:'cards',myName:'',aiKey:'',aiModel:'gemini-3.5-flash',priceAlert:true,alertPct:5,monthMode:'greg',cycleDay:1},px:{},memo:[],curStore:'',seenVersion:'',lastFileBackup:0}}
 let S, imgCache = {};
+var HS = null;
 function readLS(){ try { const j = JSON.parse(localStorage.getItem(LS)); return j && typeof j === 'object' && Array.isArray(j.list) ? j : null; } catch(e) { return null; } }
 function setState(obj){
   S = Object.assign(defaults(), obj || {});
@@ -472,6 +479,7 @@ function setState(obj){
   Object.values(S.learn).forEach(L => L.cat = mig(L.cat));
   try { migrateArchive(); } catch(_) {}
   for (const k in S.catOv) S.catOv[k] = mig(S.catOv[k]);
+  HS = null; if (S.sync && S.sync.code) try { buildHS(); } catch(_) {}
 }
 function migrateArchive(){
   S.archive.forEach(t => {
@@ -497,6 +505,7 @@ const IDB = {
 };
 let idbT = null;
 function save(){
+  try { trackChanges(); } catch(_) {}
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) { toast('הזיכרון הרגיל מלא – הנתונים נשמרים בגיבוי הפנימי'); }
   clearTimeout(idbT); idbT = setTimeout(saveIDB, 700);
 }
@@ -2114,7 +2123,7 @@ function openShare(){
   if (!open.length){ toast('הרשימה ריקה'); return; }
   const sorted = CATS.flatMap(c => open.filter(i => i.cat === c.id));
   modal(`<h3>שליחת רשימה</h3>
-    <label class="f">למי? (לא חובה)</label><input class="in" id="shTo" placeholder="למשל: דניאל">
+    <label class="f">למי? (לא חובה)</label><input class="in" id="shTo" placeholder="למשל: דניאל">${contacts().length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${contacts().map(c => `<button class="mbtn" data-shc="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><b style="font-size:14px">מה לשלוח?</b>
       <span><button class="link-btn" id="shAll">הכול</button> <button class="link-btn" id="shNone">כלום</button></span></div>
     <div class="seg" id="shBy"><button data-b="items" class="on">לפי מוצרים</button><button data-b="cats">לפי מחלקות</button></div>
@@ -2129,6 +2138,7 @@ function openShare(){
       <button class="btn" id="shSplit" style="background:#fff3dc;color:#7a4b00">חלוקת הרשימה לכמה אנשים</button>
       <button class="btn" id="shApp" style="background:#eef3fb;color:#24406b">שיתוף האפליקציה עצמה</button></div>`, sh => {
     sh.querySelector('#shSplit').onclick = () => { closeModal(); openSplit(); };
+    sh.querySelectorAll('[data-shc]').forEach(b => b.onclick = () => { sh.querySelector('#shTo').value = b.dataset.shc; sh.querySelectorAll('[data-shc]').forEach(x => x.classList.toggle('on', x === b)); });
     sh.querySelector('#shApp').onclick = () => { closeModal(); shareApp(); };
     const sel = () => [...sh.querySelectorAll('.selist input[value]:checked')].map(x => S.list.find(i => i.id === x.value)).filter(Boolean);
     sh.querySelector('#shAll').onclick = () => sh.querySelectorAll('.selist input').forEach(x => x.checked = true);
@@ -2162,12 +2172,13 @@ function openShare(){
     };
     sh.querySelector('#shLink').onclick = () => {
       const p = prep(); if (!p) return;
-      const data = {f: S.settings.myName || '', n: p.to, i: p.items.map(i => [i.name, i.qty, i.unit || '', i.cat])};
+      const data = listPayload(p.items, p.to);
       const url = appBase() + '#list=' + b64enc(JSON.stringify(data));
       const head = (S.settings.myName ? `${S.settings.myName} שלח/ה ` : '') + (p.to ? `ל${p.to} ` : '') + `רשימת קניות (${p.items.length} פריטים)`;
       const txt = listText(p.items, head) + `\nלפתיחה באפליקציה "סל חכם":\n${url}`;
       closeModal(); renderAll();
-      window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+      const ct = findContact(p.to);
+      window.open(`https://wa.me/${ct ? ct.phone : ''}?text=` + encodeURIComponent(txt), '_blank');
     };
     sh.querySelector('#shTxt').onclick = () => {
       const p = prep(); if (!p) return;
@@ -2250,6 +2261,11 @@ function checkIncoming(){
   history.replaceState({v: 'list'}, '', location.pathname + location.search);
   const items = (d.i || []).map(a => ({name: a[0], qty: a[1], unit: a[2] || '', cat: a[3]}));
   if (!items.length) return;
+  if (d.a && d.a === acctTag()){
+    // אותו חשבון משותף – הרשימה כבר מגיעה בסנכרון
+    syncNow().then(() => { switchView('list'); toast(`הרשימה${d.f ? ' של ' + d.f : ''} כבר אצלך – ${items.length} מוצרים`); });
+    return;
+  }
   modal(`<h3>קיבלת רשימת קניות${d.f ? ' מ' + esc(d.f) : ''}</h3>
     <div class="selist">${items.map(i => `<label><span class="dot" style="background:${(CATMAP[i.cat]||CATMAP.other).color}"></span>${esc(i.name)} <small style="color:#7a8a82">${esc(qtyLabel(i))}</small></label>`).join('')}</div>
     <div class="btns"><button class="btn" data-close>לא עכשיו</button><button class="btn p" id="inAdd">הוספה לרשימה שלי</button></div>`, sh => {
@@ -2778,6 +2794,11 @@ async function renderSettings(){
       <div class="set-row"><div class="tx">הוספה אוטומטית אחרי דיבור<small>כבוי = הטקסט נכנס לשורה ואפשר לתקן לפני הוספה</small></div><label class="sw"><input type="checkbox" id="sVoice" ${s.voiceAuto?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">השם שלי<small>מופיע כששולחים רשימה למישהו</small></div><input class="in" id="sName" style="width:140px;font-size:15px;padding:8px" value="${esc(s.myName)}"></div>
     </div>
+    <div class="sec-t">אנשי קשר לשליחה</div>
+    <div class="set" id="ctBox"></div>
+    <div class="tip" style="margin:-4px 0 14px;font-size:13.5px">מקריאים את הרשימה במיקרופון, ובסוף אומרים <b>"שלח"</b> – והרשימה נארזת ונשלחת בוואטסאפ לאיש הקשר הראשי. אפשר גם "שלח ל" ושם, למשל "שלח לדני".</div>
+    <div class="sec-t">חשבון משותף וסנכרון</div>
+    <div class="set" id="syBox"></div>
     <div class="sec-t">חודש החשבון</div>
     <div class="set">
       <div class="set-row" style="display:block"><div class="tx">איך לספור את ההוצאה החודשית?
@@ -2805,6 +2826,7 @@ async function renderSettings(){
     <button class="btn" id="sShareApp" style="width:100%;margin:4px 0 8px;background:#eef3fb;color:#24406b">שיתוף האפליקציה עם חברים ומשפחה</button>
     <div class="brand">סל חכם · גרסה ${VERSION}<br>פותח על ידי <b>חי אפליקציות</b><br>
       <a href="https://wa.me/${WA}" target="_blank" rel="noopener">לפניות בוואטסאפ (הודעות בלבד)</a></div>`;
+  renderContacts(); renderSyncBox();
   $('#segView').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.view = b.dataset.v; save(); renderSettings(); };
   $('#segCheck').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.check = b.dataset.v; save(); renderSettings(); };
   $('#sDel').onchange = e => { S.settings.swipeDel = e.target.checked; save(); };
@@ -2876,7 +2898,11 @@ function voiceListen(){
     else if (e.error === 'network'){ toast('אין חיבור לזיהוי דיבור'); vS.stop = true; }
   };
   rec.onend = () => {
-    if (norm(fin)) vS.segs.push(norm(fin));
+    if (norm(fin)){
+      const sc = sendCmd(fin);
+      if (sc){ if (sc.rest) vS.segs.push(sc.rest); vS.send = sc.to || true; vS.stop = true; }
+      else vS.segs.push(norm(fin));
+    }
     voiceShow('');
     const cont = S.settings.voiceCont !== false;
     if (!vS.stop && cont && Date.now() - vS.last < 6000){ setTimeout(() => { if (vS && !vS.stop) { try { voiceListen(); } catch(_) { voiceEnd(); } } }, 120); return; }
@@ -2886,7 +2912,16 @@ function voiceListen(){
 }
 function voiceEnd(){
   $('#micBtn').classList.remove('rec'); rec = null;
-  const had = vS && vS.segs.length; vS = null;
+  const had = vS && vS.segs.length, send = vS && vS.send; vS = null;
+  if (send){
+    // "שלח" – מוסיפים מה שנאמר ושולחים מיד לאיש הקשר
+    const sm = memoMode; memoMode = false;
+    if (norm($('#inp').value)){ const p = parseText($('#inp').value); if (p.length) addItems(p, {noAsk: true}); $('#inp').value = ''; autoGrow(); updatePreview(); }
+    memoMode = sm;
+    const c = (typeof send === 'string' && findContact(send)) || mainContact();
+    setTimeout(() => sendListTo(c, {voice: true}), 300);
+    return;
+  }
   if (had && S.settings.voiceAuto) addFromInput();
 }
 $('#micBtn').addEventListener('click', () => {
@@ -2935,6 +2970,276 @@ $('#camBtn').addEventListener('click', () => {
   });
 });
 
+
+/* ---------- אנשי קשר + "שלח" בקול ---------- */
+function contacts(){ return S.settings.contacts || (S.settings.contacts = []); }
+function mainContact(){ const c = contacts(); return c.find(x => x.main) || c[0] || null; }
+function normPhone(p){
+  let d = String(p || '').replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = '972' + d.slice(1);
+  return /^\d{9,15}$/.test(d) ? d : '';
+}
+function findContact(word){
+  const w = norm(word || '').replace(/^(ל|אל\s+)/, '');
+  if (!w) return null;
+  return contacts().find(c => norm(c.name) === w || norm(c.name).split(' ')[0] === w) || null;
+}
+// "...שלח" / "שלחי לדני" / "תשלח את הרשימה" בסוף הדיבור
+const SEND_RX = /(?:^|[\s,])(?:ו?(?:ת?שלח(?:י|ו)?|לשלוח|שליחה))(?:\s+(?:את\s+)?ה?רשימה)?(?:\s+(?:ל|אל\s+)([^\s,]+(?:\s[^\s,]+)?))?[\s.,!]*$/;
+function sendCmd(seg){
+  const m = norm(seg).match(SEND_RX);
+  if (!m) return null;
+  return {rest: norm(norm(seg).slice(0, m.index)), to: m[1] || ''};
+}
+function listPayload(items, to){
+  return {f: S.settings.myName || '', n: to || '', a: acctTag(), i: items.map(i => [i.name, i.qty, i.unit || '', i.cat])};
+}
+function sendListTo(c, opts){
+  opts = opts || {};
+  const items = S.list.filter(i => i.st === 'open');
+  if (!items.length){ toast('הרשימה ריקה'); return; }
+  if (!c){
+    modal(`<h3>למי לשלוח?</h3><p>עוד לא הגדרת איש קשר קבוע. בהגדרות ← "אנשי קשר לשליחה" מוסיפים אותו פעם אחת, ומאז אומרים "שלח" – והרשימה יוצאת אליו.</p>
+      <div class="btns"><button class="btn" data-close>אחר כך</button><button class="btn p" id="goC">להוספת איש קשר</button></div>`, sh => {
+      sh.querySelector('#goC').onclick = () => { closeModal(); switchView('set'); setTimeout(() => { const el = $('#ctBox'); if (el) el.scrollIntoView({block: 'center'}); }, 300); };
+    });
+    return;
+  }
+  const url = appBase() + '#list=' + b64enc(JSON.stringify(listPayload(items, c.name)));
+  const head = (S.settings.myName ? `${S.settings.myName} שלח/ה ` : '') + `ל${c.name} רשימת קניות (${items.length} פריטים)`;
+  const txt = listText(items, head) + `\nלפתיחה באפליקציה "סל חכם":\n${url}`;
+  const go = () => {
+    items.forEach(i => i.who = c.name); save(); renderAll();
+    window.open(`https://wa.me/${c.phone}?text=` + encodeURIComponent(txt), '_blank');
+  };
+  modal(`<div class="greet"><h3 style="font-size:21px">שולחים ל${esc(c.name)}</h3><p class="gl">${items.length} מוצרים מוכנים לשליחה${opts.voice ? ' (שמעתי "שלח")' : ''}</p></div>
+    <div class="selist" style="max-height:34vh">${items.map(i => `<label><span class="dot" style="background:${(CATMAP[i.cat]||CATMAP.other).color}"></span>${esc(i.name)} <small style="color:#7a8a82">${esc(qtyLabel(i))}</small></label>`).join('')}</div>
+    ${contacts().length > 1 ? `<div class="sq" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${contacts().map((x, k) => `<button class="mbtn${x === c ? ' on' : ''}" data-ck="${k}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn p" id="sendGo" style="flex:2">שליחה בוואטסאפ</button></div>`, sh => {
+    sh.querySelector('#sendGo').onclick = () => { closeModal(); go(); };
+    sh.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { closeModal(); setTimeout(() => sendListTo(contacts()[+b.dataset.ck], opts), 100); });
+  });
+}
+function renderContacts(){
+  const box = $('#ctBox'); if (!box) return;
+  const cs = contacts();
+  box.innerHTML = (cs.length ? cs.map((c, k) => `<div class="set-row"><div class="tx">${esc(c.name)}${c.main ? ' <b style="color:#2e7d5b;font-size:13px">· ראשי</b>' : ''}<small style="direction:ltr;text-align:right">+${esc(c.phone)}</small></div>
+      <span>${c.main ? '' : `<button class="link-btn" data-cm="${k}">לראשי</button> `}<button class="link-btn r" data-cd="${k}">מחיקה</button></span></div>`).join('')
+    : '<div class="set-row"><div class="tx"><small>עוד אין אנשי קשר. מוסיפים כאן את מי שבדרך כלל קונה – ואז אומרים "שלח" בסוף הדיבור.</small></div></div>')
+    + `<div class="set-row" style="display:block"><div style="display:flex;gap:6px"><input class="in" id="ctName" placeholder="שם (למשל: בעלי)" style="flex:1;font-size:15px;padding:8px"><input class="in" id="ctPhone" placeholder="טלפון" inputmode="tel" style="flex:1;font-size:15px;padding:8px;direction:ltr"></div>
+      <div style="display:flex;gap:6px;margin-top:8px">${'contacts' in navigator && navigator.contacts && navigator.contacts.select ? '<button class="btn" id="ctPick" style="flex:1">מאנשי הקשר בטלפון</button>' : ''}<button class="btn p" id="ctAdd" style="flex:1">הוספה</button></div></div>`;
+  box.onclick = async e => {
+    const m = e.target.closest('[data-cm]'), d = e.target.closest('[data-cd]');
+    if (m){ cs.forEach((c, k) => c.main = k === +m.dataset.cm); save(); renderContacts(); return; }
+    if (d){ const k = +d.dataset.cd; if (!confirm(`למחוק את ${cs[k].name}?`)) return; const wasMain = cs[k].main; cs.splice(k, 1); if (wasMain && cs[0]) cs[0].main = true; save(); renderContacts(); return; }
+    if (e.target.id === 'ctPick'){
+      try { const r = await navigator.contacts.select(['name', 'tel'], {multiple: false});
+        if (r && r[0]){ $('#ctName').value = (r[0].name || [''])[0]; $('#ctPhone').value = (r[0].tel || [''])[0]; } } catch(_) {}
+      return;
+    }
+    if (e.target.id === 'ctAdd'){
+      const name = norm($('#ctName').value), phone = normPhone($('#ctPhone').value);
+      if (!name) return toast('צריך שם');
+      if (!phone) return toast('מספר הטלפון לא תקין');
+      cs.push({name, phone, main: !cs.length}); save(); renderContacts();
+      toast(cs.length === 1 ? `${name} נקבע כאיש הקשר הראשי` : `${name} נוסף`);
+    }
+  };
+}
+
+/* ---------- חשבון משותף וסנכרון בין מכשירים ---------- */
+const SYNC_URL_DEFAULT = '';
+function syncUrl(){ return (S.settings.syncUrl || SYNC_URL_DEFAULT || '').trim(); }
+function acctTag(){
+  const c = S.sync && S.sync.code; if (!c) return '';
+  let h = 5381; for (const ch of c) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+var chg = 0, syncBusy = false, syncT = null;
+function ENT(){
+  const out = [];
+  S.list.forEach(x => out.push(['l:' + x.id, x]));
+  S.archive.forEach(x => out.push(['a:' + x.id, x]));
+  (S.memo || []).forEach(x => out.push(['m:' + x.id, x]));
+  for (const k in S.learn) out.push(['L:' + k, S.learn[k]]);
+  return out;
+}
+function hashOf(o){ const {mt, ...r} = o; return JSON.stringify(r); }
+function cfgHash(){ return S.settings.monthMode + '|' + S.settings.cycleDay; }
+function buildHS(){
+  HS = {};
+  try { for (const [k, o] of ENT()) HS[k] = hashOf(o); HS.cfg = cfgHash(); } catch(_) { HS = null; }
+}
+function trackChanges(){
+  if (!S.sync || !S.sync.code) return;
+  if (!HS){ buildHS(); return; }
+  const now = Date.now(), seen = {}; let n = 0;
+  S.tomb = S.tomb || {};
+  for (const [k, o] of ENT()){
+    seen[k] = 1; const h = hashOf(o);
+    if (HS[k] !== h){ o.mt = now; HS[k] = h; n++; }
+    if (S.tomb[k]) delete S.tomb[k];
+  }
+  for (const k in HS) if (k !== 'cfg' && !seen[k]){ S.tomb[k] = now; delete HS[k]; n++; }
+  if (HS.cfg !== cfgHash()){ HS.cfg = cfgHash(); S.cfgMt = now; n++; }
+  if (n){ chg++; S.sync.dirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 2500); }
+}
+function syncPayload(){
+  return JSON.stringify({v: 1, list: S.list, archive: S.archive, memo: S.memo || [], learn: S.learn, catOv: S.catOv, bc: S.bc, stores: S.stores,
+    tomb: S.tomb || {}, cfg: {monthMode: S.settings.monthMode, cycleDay: S.settings.cycleDay, mt: S.cfgMt || 0}});
+}
+function mergeIn(R){
+  if (!R || typeof R !== 'object' || !Array.isArray(R.list)) return;
+  const tomb = Object.assign({}, R.tomb || {});
+  for (const k in (S.tomb || {})) tomb[k] = Math.max(tomb[k] || 0, S.tomb[k]);
+  const pickArr = (ns, L, Rr) => {
+    const m = new Map(), order = [];
+    for (const x of L){ m.set(x.id, x); order.push(x.id); }
+    for (const x of Rr || []){ const o = m.get(x.id); if (!o){ m.set(x.id, x); order.push(x.id); } else if ((x.mt || 0) > (o.mt || 0)) m.set(x.id, x); }
+    return order.map(id => m.get(id)).filter(x => !(tomb[ns + x.id] && tomb[ns + x.id] >= (x.mt || 0)));
+  };
+  S.list = pickArr('l:', S.list, R.list);
+  S.archive = pickArr('a:', S.archive, R.archive).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
+  S.memo = pickArr('m:', S.memo || [], R.memo);
+  const L = Object.assign({}, S.learn);
+  for (const k in (R.learn || {})){ const r = R.learn[k], o = L[k]; if (!o || (r.mt || 0) > (o.mt || 0)) L[k] = r; }
+  for (const k in L) if (tomb['L:' + k] && tomb['L:' + k] >= (L[k].mt || 0)) delete L[k];
+  S.learn = L;
+  S.catOv = Object.assign({}, R.catOv || {}, S.catOv);
+  S.bc = Object.assign({}, R.bc || {}, S.bc);
+  S.stores = [...new Set([...(S.stores || []), ...(R.stores || [])])].slice(0, 15);
+  if (R.cfg && (R.cfg.mt || 0) > (S.cfgMt || 0)){ S.settings.monthMode = R.cfg.monthMode; S.settings.cycleDay = R.cfg.cycleDay; S.cfgMt = R.cfg.mt; }
+  const old = Date.now() - 90 * 864e5;
+  for (const k in tomb) if (tomb[k] < old) delete tomb[k];
+  S.tomb = tomb;
+  try { rebuildPx(); } catch(_) {}
+}
+async function syncApi(q){
+  const url = syncUrl(); if (!url) throw new Error('nourl');
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 25000);
+  try {
+    const r = await fetch(url, {method: 'POST', body: JSON.stringify(q), signal: ac.signal, redirect: 'follow'});
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+function applyMerged(){
+  // אחרי מיזוג: מה שהגיע מהמכשיר השני לא נחשב שינוי מקומי
+  const d = S.sync.dirty; buildHS(); save(); S.sync.dirty = d; renderAll();
+}
+async function syncNow(manual){
+  if (!S.sync || !S.sync.code || !syncUrl()) return false;
+  if (syncBusy){ if (manual) toast('מסנכרן...'); return false; }
+  if (!navigator.onLine){ if (manual) toast('אין אינטרנט – אסנכרן כשהחיבור יחזור'); return false; }
+  syncBusy = true; setSyncDot('busy');
+  try {
+    const code = S.sync.code;
+    const g = await syncApi({a: 'get', code, have: S.sync.rev || 0});
+    if (!g.ok){ if (g.err === 'nf'){ toast('החשבון המשותף לא נמצא'); } throw new Error(g.err); }
+    if (!g.same){ const before = S.list.filter(i => i.st === 'open').length; mergeIn(JSON.parse(g.data)); S.sync.rev = g.rev; applyMerged(); const after = S.list.filter(i => i.st === 'open').length; if (after > before && !manual) toast(`התקבלו ${after - before} מוצרים מהחשבון המשותף`); }
+    for (let tries = 0; S.sync.dirty && tries < 4; tries++){
+      const c0 = chg;
+      const p = await syncApi({a: 'put', code, base: S.sync.rev || 0, data: syncPayload()});
+      if (p.ok){ S.sync.rev = p.rev; if (chg === c0) S.sync.dirty = false; save(); break; }
+      if (p.err === 'conflict'){ mergeIn(JSON.parse(p.data)); S.sync.rev = p.rev; applyMerged(); continue; }
+      throw new Error(p.err);
+    }
+    S.sync.last = Date.now(); save(); setSyncDot('ok');
+    if (manual) toast('מסונכרן');
+    if (curView === 'set') renderSyncBox();
+    return true;
+  } catch(e){
+    setSyncDot('err');
+    if (manual) toast(e.message === 'nourl' ? 'לא הוגדר שרת סנכרון' : 'הסנכרון נכשל – ננסה שוב עוד מעט');
+    return false;
+  } finally { syncBusy = false; }
+}
+function setSyncDot(st){ const d = $('#syncDot'); if (!d) return; d.className = S.sync && S.sync.code ? 'on ' + st : ''; }
+function newCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(10)); for (const b of r) s += A[b % A.length]; return s; }
+async function createAccount(){
+  if (!syncUrl()) return toast('צריך קודם להגדיר שרת סנכרון');
+  const code = newCode();
+  S.sync = {code, rev: 0, dirty: false}; S.tomb = {};
+  toast('יוצר חשבון משותף...');
+  try {
+    const r = await syncApi({a: 'create', code, data: syncPayload()});
+    if (!r.ok) throw new Error(r.err);
+    S.sync.rev = r.rev; S.sync.last = Date.now(); buildHS(); save(); renderSyncBox(); setSyncDot('ok');
+    inviteToAccount();
+  } catch(e){ S.sync = null; save(); renderSyncBox(); toast('לא הצלחתי ליצור חשבון – בדקו אינטרנט ונסו שוב'); }
+}
+async function joinAccount(code, mode){
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 8) return toast('קוד לא תקין');
+  if (!syncUrl()) return toast('צריך קודם להגדיר שרת סנכרון');
+  toast('מתחבר לחשבון...');
+  try {
+    const g = await syncApi({a: 'get', code, have: 0});
+    if (!g.ok) throw new Error(g.err);
+    await preSnap();
+    const R = JSON.parse(g.data);
+    if (mode === 'replace'){ S.list = []; S.archive = []; S.memo = []; S.learn = {}; }
+    S.sync = {code, rev: 0, dirty: mode !== 'replace'}; S.tomb = {};
+    mergeIn(R); S.sync.rev = g.rev; buildHS(); save(); renderAll();
+    if (S.sync.dirty) await syncNow();
+    toast('מחובר לחשבון המשותף'); renderSyncBox(); setSyncDot('ok');
+  } catch(e){ toast(e.message === 'nf' ? 'לא נמצא חשבון עם הקוד הזה' : 'ההתחברות נכשלה – נסו שוב'); }
+}
+function askJoin(code){
+  modal(`<h3>הצטרפות לחשבון משותף</h3><p>מהרגע שמצטרפים, הרשימה, הארכיון, ההוצאות והמזכר משותפים לכל המכשירים בחשבון, וכל שינוי מתעדכן אצל כולם.</p>
+    <label class="f">קוד החשבון</label><input class="in" id="jCode" style="direction:ltr;letter-spacing:2px;text-align:center" value="${esc(code || '')}" placeholder="XXXXXXXXXX">
+    <label class="f">ומה עם הנתונים שכבר יש בטלפון הזה?</label>
+    <div class="seg" id="jMode"><button data-m="merge" class="on">לאחד עם החשבון</button><button data-m="replace">לקחת רק את החשבון</button></div>
+    <small style="color:#7a8a82">בכל מקרה נשמר גיבוי של המצב הנוכחי.</small>
+    <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn p" id="jGo">הצטרפות</button></div>`, sh => {
+    let mode = 'merge';
+    sh.querySelector('#jMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.m; sh.querySelectorAll('#jMode button').forEach(x => x.classList.toggle('on', x === b)); };
+    sh.querySelector('#jGo').onclick = () => { const c = sh.querySelector('#jCode').value; closeModal(); joinAccount(c, mode); };
+  });
+}
+function inviteToAccount(){
+  const link = appBase() + '#join=' + S.sync.code;
+  const txt = `${S.settings.myName ? S.settings.myName + ' מזמין/ה אותך' : 'הזמנה'} לחשבון המשותף שלנו ב"סל חכם" – רשימת קניות, הוצאות וארכיון משותפים, מתעדכנים אצל שנינו.\nלהצטרפות לוחצים על הקישור:\n${link}\n(או בהגדרות ← חשבון משותף ← הצטרפות, עם הקוד ${S.sync.code})`;
+  const c = mainContact();
+  modal(`<h3>החשבון המשותף מוכן</h3><p>קוד החשבון:</p><div style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;direction:ltr;background:#eef6f1;border-radius:14px;padding:12px">${S.sync.code}</div>
+    <p>שולחים את הקישור לבן/בת הזוג. מי שלוחץ עליו מצטרף לחשבון.</p>
+    <div class="btns" style="flex-direction:column">${c ? `<button class="btn p" id="invC">שליחה ל${esc(c.name)} בוואטסאפ</button>` : ''}<button class="btn${c ? '' : ' p'}" id="invW">שליחה בוואטסאפ</button><button class="btn" data-close>סגירה</button></div>`, sh => {
+    const b = sh.querySelector('#invC'); if (b) b.onclick = () => { closeModal(); window.open(`https://wa.me/${c.phone}?text=` + encodeURIComponent(txt), '_blank'); };
+    sh.querySelector('#invW').onclick = () => { closeModal(); window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); };
+  });
+}
+function renderSyncBox(){
+  const box = $('#syBox'); if (!box) return;
+  const s = S.sync;
+  const urlRow = `<details style="padding:8px 14px"><summary style="color:#7a8a82;font-size:13px">שרת סנכרון (למתקדמים)</summary><input class="in" id="syUrl" style="margin-top:8px;font-size:13px;direction:ltr" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.settings.syncUrl || '')}"></details>`;
+  if (!s || !s.code){
+    box.innerHTML = `<div class="set-row" style="display:block"><div class="tx">חשבון משותף לכמה מכשירים<small>למשל לבני זוג: פעם הוא קונה ופעם היא. הרשימה, הארכיון, חשבון ההוצאות החודשי והמזכר מתעדכנים אצל כולם.</small></div>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn p" id="syNew" style="flex:1">יצירת חשבון משותף</button><button class="btn" id="syJoin" style="flex:1">הצטרפות לחשבון</button></div></div>` + urlRow;
+  } else {
+    box.innerHTML = `<div class="set-row"><div class="tx">מחובר לחשבון משותף<small style="direction:ltr;text-align:right">קוד: ${s.code}</small><small>${s.last ? 'סנכרון אחרון: ' + new Date(s.last).toLocaleString('he-IL', {hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric'}) : 'עוד לא סונכרן'}${s.dirty ? ' · יש שינויים שמחכים' : ''}</small></div><button class="link-btn" id="syNow">סנכרון עכשיו</button></div>
+      <div class="set-row"><div class="tx">הזמנת מכשיר נוסף<small>שולחים קישור הצטרפות בוואטסאפ</small></div><button class="link-btn" id="syInv">הזמנה</button></div>
+      <div class="set-row"><div class="tx">ניתוק הטלפון הזה מהחשבון<small>הנתונים נשארים בטלפון, ולא יתעדכנו יותר</small></div><button class="link-btn r" id="syOff">ניתוק</button></div>` + urlRow;
+  }
+  const q = id => box.querySelector(id);
+  if (q('#syNew')) q('#syNew').onclick = createAccount;
+  if (q('#syJoin')) q('#syJoin').onclick = () => askJoin('');
+  if (q('#syNow')) q('#syNow').onclick = () => syncNow(true);
+  if (q('#syInv')) q('#syInv').onclick = inviteToAccount;
+  if (q('#syOff')) q('#syOff').onclick = () => { if (!confirm('לנתק את הטלפון הזה מהחשבון המשותף?')) return; S.sync = null; save(); renderSyncBox(); setSyncDot(''); toast('נותק'); };
+  q('#syUrl').onchange = e => { S.settings.syncUrl = e.target.value.trim(); save(); toast('נשמר'); };
+}
+function checkJoinLink(){
+  const m = location.hash.match(/^#join=([A-Za-z0-9]{8,16})/); if (!m) return false;
+  history.replaceState({v: 'list'}, '', location.pathname + location.search);
+  if (S.sync && S.sync.code === m[1].toUpperCase()){ toast('הטלפון הזה כבר מחובר לחשבון הזה'); return true; }
+  askJoin(m[1]); return true;
+}
+if (S.sync && S.sync.code) buildHS();
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#list=')) checkIncoming(); else checkJoinLink(); });
+setInterval(() => { if (!document.hidden && S.sync && S.sync.code && !$('#ov')) syncNow(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.sync && S.sync.code) setTimeout(() => syncNow(), 800); });
+window.addEventListener('online', () => { if (S.sync && S.sync.code) syncNow(); });
 
 /* ---------- ברכות, שבת ואיחולים ---------- */
 const GREET_HI = ['קנייה מהנה!','קנייה בשמחה ובשפע!','קנייה מבורכת!','בהצלחה, ה׳ איתכם!','שתמיד יהיה לכם שפע!','קנייה נעימה ומבורכת!','ה׳ אוהב אתכם!'];
@@ -3100,7 +3405,8 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
     S.seenVersion = VERSION; save();
     if (hadData) modal(`<h3>מה חדש בסל חכם ${VERSION}</h3><ul class="whatsnew">${WHATSNEW.map(w => `<li>${w}</li>`).join('')}</ul><div class="btns"><button class="btn p" data-close>מעולה</button></div>`);
   }
-  checkIncoming();
+  checkIncoming(); checkJoinLink();
+  if (S.sync && S.sync.code){ setSyncDot('ok'); setTimeout(() => syncNow(), 1200); }
   const fromCakes = importInbox() + checkMemoLink();
   if (fromCakes) toast(fromCakes === 1 ? 'מצרך מ"העוגות של החיים" נכנס למזכר' : `${fromCakes} מצרכים מ"העוגות של החיים" נכנסו למזכר`);
   setTimeout(() => checkUpdate(true), 2500);
