@@ -364,7 +364,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.3';
+const VERSION = '3.4';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -970,6 +970,11 @@ function addMemo(parsed){
 /* ---------- חיבור ל"העוגות של החיים": מצרכים חסרים מגיעים למזכר ---------- */
 const INBOX = 'chai_sal_inbox';
 function takeInbox(list){
+  const n = addInbox(list); if (!n) return 0;
+  save(); renderAll();
+  return n;
+}
+function addInbox(list){
   S.inSeen = S.inSeen || [];
   const fresh = (list || []).filter(x => x && x.name && !S.inSeen.includes(x.id));
   if (!fresh.length) return 0;
@@ -979,9 +984,8 @@ function takeInbox(list){
     const name = norm(x.name); if (!name) continue;
     const ex = S.memo.find(m => key(m.name) === key(name));
     if (ex){ if (x.from && !(ex.from || '').includes(x.from)) ex.from = ex.from ? ex.from + ', ' + x.from : x.from; }
-    else S.memo.push({id: uid(), name, qty: null, unit: '', cat: categorize(name), t: x.t || Date.now(), from: x.from || ''});
+    else S.memo.push({id: x.id ? 'in' + x.id : uid(), name, qty: null, unit: '', cat: categorize(name), t: x.t || Date.now(), from: x.from || ''});
   }
-  save(); renderAll();
   return fresh.length;
 }
 function importInbox(){
@@ -3150,6 +3154,12 @@ function mergeIn(R){
   for (const k in tomb) if (tomb[k] < old) delete tomb[k];
   S.tomb = tomb;
   try { rebuildPx(); } catch(_) {}
+  // מצרכים שנשלחו מאפליקציות אחרות (למשל "העוגות של החיים") דרך החשבון המשותף
+  if (Array.isArray(R.inbox) && R.inbox.length){
+    const n = addInbox(R.inbox);
+    S.sync.dirty = true; chg++;   // השליחה הבאה מנקה את תיבת הדואר בשרת
+    if (n) setTimeout(() => inboxArrived(n), 400);
+  }
 }
 async function syncApi(q){
   const url = syncUrl(); if (!url) throw new Error('nourl');
