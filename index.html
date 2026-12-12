@@ -364,11 +364,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.2';
+const VERSION = '3.3';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'ניקוי היסטוריית הקניות – מתחילים דף חדש בלי לאבד אנשי קשר, הגדרות וחיבור לחשבון המשותף',
   'חשבון משותף – בני זוג (או כל המשפחה) על אותה רשימה, אותו ארכיון ואותו חשבון הוצאות, מתעדכן אצל כולם',
   'אנשי קשר לשליחה: מקריאים את הרשימה, אומרים "שלח" – והיא יוצאת בוואטסאפ לאיש הקשר הראשי',
   'ברכות של שפע, אמונה וחיזוק – בפתיחת האפליקציה ובסיום כל קנייה',
@@ -2361,7 +2362,7 @@ $('#archBody').addEventListener('click', e => {
   const b = e.target.closest('[data-ta]');
   if (!b){ card.classList.toggle('open'); return; }
   const a = b.dataset.ta;
-  if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?')){ preSnap(); delRcptImgs(t); S.archive = S.archive.filter(x => x !== t); rebuildPx(); save(); renderAll(); } }
+  if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?' + (synced() ? '\nהיא תימחק גם בשאר המכשירים בחשבון המשותף.' : ''))){ preSnap(); delRcptImgs(t); S.archive = S.archive.filter(x => x !== t); rebuildPx(); save(); renderAll(); } }
   if (a === 'again'){ addItems(t.items.map(i => ({name: i.name, qty: i.qty, unit: i.unit, cat: i.cat})), {noAsk: true}); switchView('list'); }
   if (a === 'rcp') scanReceipt(r => attachReceiptToTrip(t, r));
   if (a === 'view'){ openReceipt(t); return; }
@@ -2835,7 +2836,8 @@ async function renderSettings(){
       <div class="set-row"><div class="tx">גיבוי לקובץ<small>${S.lastFileBackup ? 'אחרון: ' + gdate(new Date(S.lastFileBackup)) : 'עוד לא נעשה'} · כולל תמונות</small></div><button class="link-btn" data-exp="backup">גיבוי</button></div>
       <div class="set-row"><div class="tx">שחזור מקובץ גיבוי</div><button class="link-btn" id="impBtn">שחזור</button></div>
       <div class="set-row"><div class="tx">איפוס מחלקות שתיקנתי<small>${Object.keys(S.catOv).length} תיקונים שמורים (כולל טרי/קפוא)</small></div><button class="link-btn r" id="clrOv">איפוס</button></div>
-      <div class="set-row"><div class="tx">מחיקת כל הנתונים</div><button class="link-btn r" id="clrAll">מחיקה</button></div>
+      <div class="set-row"><div class="tx">ניקוי היסטוריית הקניות<small>מתחילים דף חדש – הארכיון, החשבון והלמידה מתאפסים. אנשי הקשר, ההגדרות והחשבון המשותף נשארים</small></div><button class="link-btn r" id="clrHist">ניקוי</button></div>
+      <div class="set-row"><div class="tx">מחיקת כל הנתונים ואיפוס<small>מחזיר את האפליקציה למצב של התקנה חדשה בטלפון הזה</small></div><button class="link-btn r" id="clrAll">איפוס</button></div>
     </div>
     <button class="btn" id="sShareApp" style="width:100%;margin:4px 0 8px;background:#eef3fb;color:#24406b">שיתוף האפליקציה עם חברים ומשפחה</button>
     <div class="brand">סל חכם · גרסה ${VERSION}<br>פותח על ידי <b>חי אפליקציות</b><br>
@@ -2858,7 +2860,8 @@ async function renderSettings(){
   $('#sShareApp').onclick = shareApp;
   $('#snapBtn').onclick = openSnapshots;
   $('#clrOv').onclick = () => { if (confirm('לאפס את תיקוני המחלקות?')){ S.catOv = {}; save(); renderSettings(); } };
-  $('#clrAll').onclick = async () => { if (confirm('למחוק את כל הנתונים? כדאי לגבות קודם.') && confirm('בטוח?')){ await preSnap(); setState(null); save(); renderAll(); } };
+  $('#clrAll').onclick = resetAll;
+  $('#clrHist').onclick = clearHistory;
 }
 async function openSnapshots(){
   const all = (await IDB.all('kv')).filter(([k]) => /^(snap|pre):/.test(k)).sort((a,b) => String(b[0]).localeCompare(String(a[0])));
@@ -3283,6 +3286,45 @@ window.addEventListener('hashchange', () => { if (location.hash.startsWith('#lis
 setInterval(() => { if (!document.hidden && S.sync && S.sync.code && !$('#ov')) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.sync && S.sync.code) setTimeout(() => syncNow(), 800); });
 window.addEventListener('online', () => { if (S.sync && S.sync.code) syncNow(); });
+
+/* ---------- ניקוי ואיפוס ---------- */
+function synced(){ return !!(S.sync && S.sync.code); }
+function clearHistory(){
+  const n = S.archive.length, np = Object.keys(S.learn).length;
+  modal(`<h3>ניקוי היסטוריית הקניות</h3>
+    <p>מתחילים דף חדש. בחרו מה למחוק:</p>
+    <div class="selist" style="max-height:none">
+      <label><input type="checkbox" id="chA" checked> ארכיון הקניות, הקבלות וחשבון ההוצאות <small style="color:#7a8a82">(${n} קניות)</small></label>
+      <label><input type="checkbox" id="chL" checked> מאגר המוצרים והלמידה (קצב קנייה, דחיפות, מחירים) <small style="color:#7a8a82">(${np} מוצרים)</small></label>
+      <label><input type="checkbox" id="chR"> הרשימה הנוכחית</label>
+      <label><input type="checkbox" id="chM"> המזכר – לא לשכוח</label>
+    </div>
+    <div class="tip" style="margin-top:10px">נשארים: אנשי הקשר, ההגדרות${synced() ? ' והחיבור לחשבון המשותף' : ''}.${synced() ? '<br><b>שימו לב:</b> הטלפון מחובר לחשבון משותף – הניקוי יחול גם על כל המכשירים המחוברים לחשבון.' : ''}<br>לפני הניקוי נשמר גיבוי פנימי, ואפשר לשחזר אותו מ"גיבוי אוטומטי".</div>
+    <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn" id="chGo" style="background:#c0392b;color:#fff">ניקוי</button></div>`, sh => {
+    sh.querySelector('#chGo').onclick = async () => {
+      const A = sh.querySelector('#chA').checked, L = sh.querySelector('#chL').checked, R = sh.querySelector('#chR').checked, M = sh.querySelector('#chM').checked;
+      if (!A && !L && !R && !M) return toast('לא נבחר כלום');
+      await preSnap();
+      if (A){ for (const t of S.archive) try { delRcptImgs(t); } catch(_) {} S.archive = []; S.px = {}; }
+      if (L){ S.learn = {}; S.px = {}; }
+      if (R) S.list = [];
+      if (M) S.memo = [];
+      try { rebuildPx(); } catch(_) {}
+      save(); closeModal(); renderAll();
+      toast('נוקה – דף חדש' + (synced() ? ' (מתעדכן בכל המכשירים)' : ''));
+    };
+  });
+}
+function resetAll(){
+  modal(`<h3 style="color:#c0392b">מחיקת כל הנתונים ואיפוס</h3>
+    <p>הפעולה מחזירה את האפליקציה בטלפון הזה למצב של התקנה חדשה. יימחקו:</p>
+    <div class="tip">הרשימה, הארכיון והקבלות · חשבון ההוצאות · מאגר המוצרים והתמונות · המזכר · אנשי הקשר וההגדרות</div>
+    ${synced() ? `<div class="tip" style="background:#fdecea;border-color:#f5b7b1;color:#8e2a1f;margin-top:8px"><b>שימו לב:</b> הטלפון יתנתק מהחשבון המשותף ומכל המכשירים המחוברים אליו. הנתונים במכשירים האחרים יישארו כמו שהם.<br>כדי רק לנקות את היסטוריית הקניות ולהישאר מחוברים – השתמשו ב"ניקוי היסטוריית הקניות".</div>` : ''}
+    <p style="font-size:14px;color:#7a8a82">לפני האיפוס נשמר גיבוי פנימי.</p>
+    <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn" id="raGo" style="background:#c0392b;color:#fff">מחיקה ואיפוס</button></div>`, sh => {
+    sh.querySelector('#raGo').onclick = async () => { await preSnap(); setState(null); save(); closeModal(); setSyncDot(''); renderAll(); switchView('list'); toast('האפליקציה אופסה'); };
+  });
+}
 
 /* ---------- ברכות, שבת ואיחולים ---------- */
 const GREET_HI = ['קנייה מהנה!','קנייה בשמחה ובשפע!','קנייה מבורכת!','בהצלחה, ה׳ איתכם!','שתמיד יהיה לכם שפע!','קנייה נעימה ומבורכת!','ה׳ אוהב אתכם!'];
