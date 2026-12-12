@@ -364,7 +364,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.1';
+const VERSION = '3.2';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -3082,7 +3082,7 @@ function renderContacts(){
 }
 
 /* ---------- חשבון משותף וסנכרון בין מכשירים ---------- */
-const SYNC_URL_DEFAULT = '';
+const SYNC_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwqSmEeN97v537qYoUtxgf_QeKi45abSwOuSLvyc_2Yn4DZ_zJZseLJ5LTsfEW573X8rA/exec';
 function syncUrl(){ return (S.settings.syncUrl || SYNC_URL_DEFAULT || '').trim(); }
 function acctTag(){
   const c = S.sync && S.sync.code; if (!c) return '';
