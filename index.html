@@ -364,7 +364,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.4';
+const VERSION = '3.5';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -1488,7 +1488,7 @@ function applyReceiptLearning(rItems, date, store, asBought){
 
 /* ---------- בינה מלאכותית (Gemini) + זיהוי טקסט ---------- */
 async function gemini(prompt, images){
-  const k = S.settings.aiKey; if (!k) throw new Error('nokey');
+  const k = aiKey(); if (!k) throw new Error('nokey');
   let m = S.settings.aiModel || 'gemini-3.5-flash';
   const parts = [{text: prompt}];
   for (const dataURL of [].concat(images)){
@@ -1818,10 +1818,10 @@ async function readShots(shots, done, fromFinish){
     for (const sh of shots){ try { out.push(...await prepReceiptImage(sh)); } catch(_) { out.push(sh); } }
     out.prepared = true; shots = out;
   }
-  modal(`<h3>קורא את הקבלה...</h3><p id="scMsg">${S.settings.aiKey ? 'זיהוי חכם של ' + shots.length + ' צילומים' : 'זיהוי טקסט במכשיר – ' + shots.length + ' צילומים (בפעם הראשונה לוקח יותר זמן)'}</p><div class="prog"><div id="scBar"></div></div>`);
+  modal(`<h3>קורא את הקבלה...</h3><p id="scMsg">${aiKey() ? 'זיהוי חכם של ' + shots.length + ' צילומים' : 'זיהוי טקסט במכשיר – ' + shots.length + ' צילומים (בפעם הראשונה לוקח יותר זמן)'}</p><div class="prog"><div id="scBar"></div></div>`);
   try {
     let r;
-    if (S.settings.aiKey){
+    if (aiKey()){
       $('#scBar').style.width = '55%';
       const g = await gemini(RECEIPT_PROMPT, shots);
       // דרך א: הפריטים כפי שהבינה המלאכותית סידרה אותם
@@ -1860,7 +1860,7 @@ async function readShots(shots, done, fromFinish){
     const busy = /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
     modal(`<h3>לא הצלחתי לקרוא את הקבלה</h3>
       <p>${busy ? 'השרת של גוגל עמוס כרגע. זה זמני – אפשר לנסות שוב בעוד דקה, עם אותם צילומים.' : esc(e.message === 'nokey' ? '' : e.message || '')}</p>
-      ${!S.settings.aiKey ? '<div class="tip">לזיהוי מדויק של קבלות מומלץ להוסיף בהגדרות <b>מפתח Gemini</b> (חינמי).</div>' : ''}
+      ${!aiKey() ? '<div class="tip">לזיהוי מדויק של קבלות מומלץ להוסיף בהגדרות <b>מפתח Gemini</b> (חינמי).</div>' : ''}
       <div class="btns"><button class="btn" data-close>סגירה</button><button class="btn p" id="scRetry">לנסות שוב</button></div>`, sh => {
       sh.querySelector('#scRetry').onclick = () => { closeModal(); readShots(shots, done, fromFinish); };
     });
@@ -2970,7 +2970,7 @@ $('#micBtn').addEventListener('click', () => {
 
 /* ---------- צילום רשימה בכתב יד ---------- */
 $('#camBtn').addEventListener('click', () => {
-  if (S.settings.aiKey){
+  if (aiKey()){
     pickImage().then(async f => {
       if (!f) return;
       modal(`<h3>קורא את הרשימה...</h3><div class="prog"><div style="width:60%"></div></div>`);
@@ -3335,6 +3335,19 @@ function resetAll(){
     sh.querySelector('#raGo').onclick = async () => { await preSnap(); setState(null); save(); closeModal(); setSyncDot(''); renderAll(); switchView('list'); toast('האפליקציה אופסה'); };
   });
 }
+
+/* ---------- מפתח Gemini: גם מאפליקציות אחרות בטלפון (העוגות של החיים / כיס חכם) ---------- */
+var siblingKey = '';
+function aiKey(){ return S.settings.aiKey || siblingKey || ''; }
+(function loadSiblingKey(){
+  try { const k = JSON.parse(localStorage.getItem('kis_chacham_v1') || 'null'); if (k && k.settings && k.settings.aiKey) siblingKey = k.settings.aiKey; } catch(_) {}
+  try { const r = JSON.parse(localStorage.getItem('rc_settings') || 'null'); if (r && r.gkey) siblingKey = siblingKey || r.gkey; } catch(_) {}
+  try {
+    const req = indexedDB.open('recipesApp', 1);
+    req.onupgradeneeded = e => e.target.transaction.abort();
+    req.onsuccess = () => { const db = req.result; try { const g = db.transaction('kv').objectStore('kv').get('settings'); g.onsuccess = () => { if (g.result && g.result.gkey && !siblingKey) siblingKey = g.result.gkey; db.close(); }; } catch(_) { db.close(); } };
+  } catch(_) {}
+})();
 
 /* ---------- ברכות, שבת ואיחולים ---------- */
 const GREET_HI = ['קנייה מהנה!','קנייה בשמחה ובשפע!','קנייה מבורכת!','בהצלחה, ה׳ איתכם!','שתמיד יהיה לכם שפע!','קנייה נעימה ומבורכת!','ה׳ אוהב אתכם!'];
