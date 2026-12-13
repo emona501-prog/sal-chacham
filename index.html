@@ -364,11 +364,13 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.5';
+const VERSION = '3.6';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מחיר משוער ליד כל מוצר ברשימה, וסיכום למטה: כמה כבר בעגלה וכמה תעלה כל הקנייה',
+  'בסיום קנייה בוחרים איך שילמתם (מזומן / מקס / כאל) – והסכום נרשם לבד גם בכיס חכם',
   'ניקוי היסטוריית הקניות – מתחילים דף חדש בלי לאבד אנשי קשר, הגדרות וחיבור לחשבון המשותף',
   'חשבון משותף – בני זוג (או כל המשפחה) על אותה רשימה, אותו ארכיון ואותו חשבון הוצאות, מתעדכן אצל כולם',
   'אנשי קשר לשליחה: מקריאים את הרשימה, אומרים "שלח" – והיא יוצאת בוואטסאפ לאיש הקשר הראשי',
@@ -1179,10 +1181,13 @@ function renderList(){
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
         <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
+        ${(() => { const lp = lastPrice(it.name); return lp ? `<span class="prc" style="font-size:13px;color:#5b6b63;white-space:nowrap;margin-inline-start:6px;direction:ltr">~${money(lp.p * (it.unit ? 1 : (it.qty || 1)))}</span>` : ''; })()}
         <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button></div></div>`;
     }
     html += `</div></div>`;
   }
+  { let cart = 0, rest = 0, unk = 0; for (const it of vis){ const lp = lastPrice(it.name); if (!lp){ unk++; continue; } const v = lp.p * (it.unit ? 1 : (it.qty || 1)); if (it.st === 'done') cart += v; else rest += v; }
+    if (cart || rest) html += `<div class="card" style="padding:12px 14px;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>כבר בעגלה</span><b>~${money(cart)}</b></div><div style="display:flex;justify-content:space-between;margin-top:4px"><span>עוד ברשימה</span><b>~${money(rest)}</b></div><div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #e3e9e5;font-size:17px"><b>סה"כ משוער</b><b>~${money(cart + rest)}</b></div>${unk ? `<small style="color:#7a8a82;display:block;margin-top:4px">${unk} פריטים עוד בלי מחיר – המערכת לומדת מחירים מהקבלות שסורקים</small>` : ''}</div>`; }
   box.innerHTML = html;
   box.querySelectorAll('.rw').forEach(attachSwipe);
 }
@@ -1398,6 +1403,41 @@ $('#cartInfo').addEventListener('click', () => {
   });
 });
 $('#finBtn').addEventListener('click', openFinish);
+/* ---------- אמצעי תשלום + העברה לכיס חכם ---------- */
+const PAYS = [['cash','מזומן'],['max','מקס'],['cal','כאל']];
+function payGuess(r){
+  if (r && r.pay === 'cash') return 'cash';
+  if (r && (r.pay === 'card' || r.card4)){ const m = (S.settings.card4 || {})[r.card4]; return m || (S.settings.payCard || 'max'); }
+  return S.settings.payDef || 'cash';
+}
+function payPickHtml(sel){ return `<label class="f">איך שילמתם?</label><div id="payPick" style="display:flex;gap:8px">${PAYS.map(([k, n]) => `<button type="button" class="btn${k === sel ? ' p' : ''}" data-pay="${k}" style="flex:1">${n}</button>`).join('')}</div>`; }
+function payBind(sh, sel){ let v = sel; sh.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { v = b.dataset.pay; sh.querySelectorAll('[data-pay]').forEach(x => x.classList.toggle('p', x === b)); }); return () => v; }
+function payRemember(pay, r){ S.settings.payDef = pay; if (pay !== 'cash'){ S.settings.payCard = pay; if (r && r.card4){ S.settings.card4 = S.settings.card4 || {}; S.settings.card4[r.card4] = pay; } } }
+// שולח את סכום הקנייה לכיס חכם (אותו חשבון משותף) – כהוצאה במזומן או בכרטיס
+function kisQueue(trip, remove){
+  if (!trip || (trip.total == null && !remove)) return;
+  S.kisQ = (S.kisQ || []).filter(x => x.id !== 'sal' + trip.id);
+  const pay = trip.pay || 'cash';
+  S.kisQ.push(remove ? {id: 'sal' + trip.id, rm: 1} : {id: 'sal' + trip.id, tx: {id: 'sal' + trip.id, d: trip.date, desc: trip.store || 'קנייה בסופר', amt: -Math.abs(trip.total), src: pay === 'cash' ? 'other' : pay, card4: trip.card4 || undefined, manual: true, inBank: false, inCard: pay !== 'cash', cat: 'super', note: 'מסל חכם' + (pay === 'cash' ? ' · מזומן' : ''), sal: true, imp: ''}});
+  save(); kisFlush();
+}
+let kisBusy = false;
+async function kisFlush(){
+  if (kisBusy || !(S.kisQ || []).length || !synced() || !syncUrl() || !navigator.onLine) return;
+  kisBusy = true;
+  try {
+    const code = S.sync.code + 'K';
+    for (let i = 0; i < 3; i++){
+      const g = await syncApi({a: 'get', code, have: 0}); if (!g.ok) break;
+      const D = JSON.parse(g.data); if (D.app !== 'kis') break;
+      D.tx = D.tx || []; D.tomb = D.tomb || {}; const now = Date.now(), q = S.kisQ.slice();
+      for (const x of q){ D.tx = D.tx.filter(t => t.id !== x.id); if (x.rm) D.tomb[x.id] = now; else { delete D.tomb[x.id]; D.tx.push(Object.assign({}, x.tx, {mt: now})); } }
+      const p2 = await syncApi({a: 'put', code, base: g.rev, data: JSON.stringify(D)});
+      if (p2.ok){ S.kisQ = S.kisQ.filter(x => !q.includes(x)); save(); if (q.some(x => !x.rm)) toast('הסכום נרשם גם בכיס חכם'); break; }
+      if (p2.err !== 'conflict') break;
+    }
+  } catch(_) {} finally { kisBusy = false; }
+}
 function openFinish(){
   const items = cartItems();
   if (!items.length) return;
@@ -1414,14 +1454,16 @@ function openFinish(){
     <datalist id="storesDL">${S.stores.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <label class="f">תאריך הקנייה</label>
     <input class="in" id="fDate" type="date" value="${ymd(new Date())}">
+    ${payPickHtml(payGuess(window._finRcpt))}
     <div class="btns"><button class="btn" data-close>עוד לא</button><button class="btn p" id="fSave">שמירה בארכיון</button></div>`, sh => {
+    const getPay = payBind(sh, payGuess(window._finRcpt)); window._finGetPay = getPay;
     sh.querySelector('#fScan').onclick = () => scanReceipt(r => {
-      receipt = r;
-      openFinishRestore(sh, r);
+      receipt = r; window._finRcpt = r;
+      openFinishRestore(sh, r); window._finRcpt = null;
     }, true);
     sh.querySelector('#fSave').onclick = () => {
       const tv = sh.querySelector('#fTotal').value;
-      finishTrip(tv === '' ? null : parseFloat(tv), norm(sh.querySelector('#fStore').value), sh.querySelector('#fDate').value || ymd(new Date()), receipt);
+      finishTrip(tv === '' ? null : parseFloat(tv), norm(sh.querySelector('#fStore').value), sh.querySelector('#fDate').value || ymd(new Date()), receipt, getPay());
       closeModal();
     };
   });
@@ -1439,7 +1481,7 @@ function openFinishRestore(sh, r){
   s2.querySelector('#fRcp').textContent = `נסרקה קבלה: ${r.items.length} שורות`;
   s2.querySelector('#fSave').onclick = () => {
     const tv = s2.querySelector('#fTotal').value;
-    finishTrip(tv === '' ? null : parseFloat(tv), norm(s2.querySelector('#fStore').value), s2.querySelector('#fDate').value || ymd(new Date()), r);
+    finishTrip(tv === '' ? null : parseFloat(tv), norm(s2.querySelector('#fStore').value), s2.querySelector('#fDate').value || ymd(new Date()), r, window._finGetPay ? window._finGetPay() : payGuess(r));
     closeModal();
   };
 }
@@ -1453,12 +1495,13 @@ function matchReceipt(listItems, rItems){
     if (ix >= 0){ used.add(ix); const r = rItems[ix]; it.price = r.price; it.unitPrice = r.unitPrice ?? (r.qty ? r.price / r.qty : r.price); if (r.barcode) it.barcode = r.barcode; }
   }
 }
-function finishTrip(total, store, date, receipt){
+function finishTrip(total, store, date, receipt, pay){
   const snap = JSON.stringify(S);
   const items = cartItems().map(i => ({name: i.name, qty: i.qty, unit: i.unit || '', cat: i.cat}));
   if (receipt) matchReceipt(items, receipt.items);
   const d = fromYmd(date);
   const trip = {id: uid(), date, ts: Date.now(), total, store, heb: hebDate(d), items};
+  trip.pay = pay || 'cash'; if (receipt && receipt.card4) trip.card4 = receipt.card4; payRemember(trip.pay, receipt);
   if (receipt) trip.receipt = receipt.items;
   S.archive.push(trip);
   if (receipt) storeRcptImgs(trip, receipt.shots);
@@ -1469,8 +1512,8 @@ function finishTrip(total, store, date, receipt){
   if (store && !S.stores.includes(store)) S.stores.unshift(store);
   S.stores = S.stores.slice(0, 15);
   S.list = S.list.filter(i => i.st === 'open');
-  save(); renderAll();
-  const undoT = () => { S = JSON.parse(snap); save(); renderAll(); toast('הקנייה בוטלה'); };
+  save(); renderAll(); kisQueue(trip);
+  const undoT = () => { S = JSON.parse(snap); save(); renderAll(); kisQueue(trip, true); toast('הקנייה בוטלה'); };
   if (greetOn()) setTimeout(() => showBlessing(total, undoT), 250);
   else toast(total == null ? 'הקנייה נשמרה (אפשר להוסיף סכום בארכיון)' : `הקנייה נשמרה · ${money(total)}`, 'ביטול', undoT);
 }
@@ -1674,7 +1717,7 @@ const RECEIPT_PROMPT = `התמונות הן קטעים רצופים של קבל�
 - בסוף בדוק: סכום כל (price + discount) צריך להיות שווה בדיוק ל-total. אם לא – חפש שורה שדילגת עליה, שורה כפולה או כמות ששייכת למוצר אחר, ותקן לפני שאתה מחזיר.
 - total = הסכום שליד "לתשלום". savings = "חסכת" אם יש. date מהקבלה.
 החזר JSON בלבד:
-{"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"savings":number|null,"items":[{"part":number,"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number,"dept":string}],"lines":[{"part":number,"text":string}]}
+{"store":string|null,"branch":string|null,"date":"YYYY-MM-DD"|null,"total":number|null,"pay":"cash"|"card"|null,"card4":string|null,"savings":number|null,"items":[{"part":number,"barcode":string|null,"name":string,"qty":number,"weighted":boolean,"unitPrice":number|null,"price":number,"discount":number,"dept":string}],"lines":[{"part":number,"text":string}]}
 בנוסף החזר בשדה "lines" תעתיק מדויק של הקבלה, שורה אחר שורה מלמעלה למטה, בדיוק כפי שהיא מודפסת (שם, ברקוד, מספרים, "x", "יחידה", "ק\"ג", מספרים שליליים), מהכותרת "שם פריט" ועד שורת "לתשלום" כולל. כל שורה פעם אחת בלבד – גם באזור החפיפה. כל פריט: {"part":מספר התמונה,"text":השורה}.
 part = מספר התמונה (1, 2, 3...) שבה מופיעה השורה. אם שורה מופיעה בשתי תמונות (באזור החפיפה) – רשום אותה פעם אחת בלבד.
 dept = המחלקה בסופר, אחת מ: ${CATS.map(c => c.id + ' (' + c.name + ')').join(', ')}.
@@ -1783,6 +1826,7 @@ function fixYear(ds){
 }
 function normalizeReceipt(r){
   r.date = fixYear(r.date);
+  if (r.card4) r.card4 = String(r.card4).replace(/\D/g, '').slice(-4) || null;
   r.items = (r.items || []).filter(i => i && (i.name || i.barcode)).map(i => {
     const disc = +i.discount || 0;
     let gross = +i.price || 0;
@@ -1946,17 +1990,19 @@ async function storeRcptImgs(t, shots){
   t.rimg = n; save(); if (curView === 'arch') renderArchive();
 }
 async function delRcptImgs(t){ for (let i = 0; i < (t.rimg || 0); i++) await IDB.del('img', 'rcpt:' + t.id + ':' + i); }
-function saveReceiptAsTrip(r){
+function saveReceiptAsTrip(r, pay){
+  if (!pay) return modal(`<h3>הקבלה נקראה</h3><p>${esc(r.store || '')}${r.total != null ? ' · ' + money(r.total) : ''}</p>${payPickHtml(payGuess(r))}<div class="btns"><button class="btn" data-close>ביטול</button><button class="btn p" id="spGo">שמירה</button></div>`, sh => { const g = payBind(sh, payGuess(r)); sh.querySelector('#spGo').onclick = () => { closeModal(); saveReceiptAsTrip(r, g()); }; });
   const snap = JSON.stringify(S);
   const items = r.items.filter(i => (i.price||0) >= 0 && !/^הנחה/.test(i.name)).map(i => ({name: i.name, qty: i.qty, unit: '', cat: (i.cat && i.cat !== 'other') ? i.cat : categorize(i.name), price: i.price, unitPrice: i.unitPrice, barcode: i.barcode || null}));
-  const nt = {id: uid(), date: r.date, ts: Date.now(), total: r.total, store: r.store, heb: hebDate(fromYmd(r.date)), items, receipt: r.items};
+  const nt = {id: uid(), date: r.date, ts: Date.now(), total: r.total, store: r.store, heb: hebDate(fromYmd(r.date)), items, receipt: r.items, pay};
+  if (r.card4) nt.card4 = String(r.card4).replace(/\D/g, '').slice(-4); payRemember(pay, r);
   S.archive.push(nt); storeRcptImgs(nt, r.shots);
   S.archive.sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts);
   applyReceiptLearning(r.items, r.date, r.store, true);
   rebuildPx();
   if (r.store && !S.stores.includes(r.store)) S.stores.unshift(r.store);
-  save(); renderAll();
-  const undoT = () => { S = JSON.parse(snap); save(); renderAll(); toast('בוטל'); };
+  save(); renderAll(); kisQueue(nt);
+  const undoT = () => { S = JSON.parse(snap); save(); renderAll(); kisQueue(nt, true); toast('בוטל'); };
   if (greetOn()) setTimeout(() => showBlessing(null, undoT, 'הקבלה נשמרה בארכיון'), 250);
   else toast('הקבלה נשמרה בארכיון', 'ביטול', undoT);
 }
@@ -3174,6 +3220,7 @@ function applyMerged(){
   const d = S.sync.dirty; buildHS(); save(); S.sync.dirty = d; renderAll();
 }
 async function syncNow(manual){
+  kisFlush();
   if (!S.sync || !S.sync.code || !syncUrl()) return false;
   if (syncBusy){ if (manual) toast('מסנכרן...'); return false; }
   if (!navigator.onLine){ if (manual) toast('אין אינטרנט – אסנכרן כשהחיבור יחזור'); return false; }
