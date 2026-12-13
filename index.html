@@ -364,11 +364,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.6';
+const VERSION = '3.7';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מחירי היום מרמי לוי תלפיות: בוחרים פעם אחת את המוצר מהמדף, והמחיר מתעדכן לבד כל יום',
   'מחיר משוער ליד כל מוצר ברשימה, וסיכום למטה: כמה כבר בעגלה וכמה תעלה כל הקנייה',
   'בסיום קנייה בוחרים איך שילמתם (מזומן / מקס / כאל) – והסכום נרשם לבד גם בכיס חכם',
   'ניקוי היסטוריית הקניות – מתחילים דף חדש בלי לאבד אנשי קשר, הגדרות וחיבור לחשבון המשותף',
@@ -1081,7 +1082,7 @@ function qtyLabel(it){ if (it.qty == null) return ''; return it.unit ? `${fmtN(i
 function renderToolbar(){
   const open = S.list.filter(i => i.st === 'open');
   let est = 0, known = 0;
-  open.forEach(i => { const p = lastPrice(i.name); if (p){ est += p.p * (i.unit ? 1 : (i.qty || 1)); known++; } });
+  open.forEach(i => { const p = priceOf(i); if (p){ est += lineCost(i, p); known++; } });
   const nb = S.settings.view === 'notebook';
   $('#toolbar').innerHTML = S.list.length ? `
     <div class="cnt"><b>${open.length}</b> פריטים${known ? ` · הערכה ~${money(est)}` : ''}</div>
@@ -1181,13 +1182,13 @@ function renderList(){
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
         <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
-        ${(() => { const lp = lastPrice(it.name); return lp ? `<span class="prc" style="font-size:13px;color:#5b6b63;white-space:nowrap;margin-inline-start:6px;direction:ltr">~${money(lp.p * (it.unit ? 1 : (it.qty || 1)))}</span>` : ''; })()}
+        ${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
         <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button></div></div>`;
     }
     html += `</div></div>`;
   }
-  { let cart = 0, rest = 0, unk = 0; for (const it of vis){ const lp = lastPrice(it.name); if (!lp){ unk++; continue; } const v = lp.p * (it.unit ? 1 : (it.qty || 1)); if (it.st === 'done') cart += v; else rest += v; }
-    if (cart || rest) html += `<div class="card" style="padding:12px 14px;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>כבר בעגלה</span><b>~${money(cart)}</b></div><div style="display:flex;justify-content:space-between;margin-top:4px"><span>עוד ברשימה</span><b>~${money(rest)}</b></div><div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #e3e9e5;font-size:17px"><b>סה"כ משוער</b><b>~${money(cart + rest)}</b></div>${unk ? `<small style="color:#7a8a82;display:block;margin-top:4px">${unk} פריטים עוד בלי מחיר – המערכת לומדת מחירים מהקבלות שסורקים</small>` : ''}</div>`; }
+  { let cart = 0, rest = 0, unk = 0; for (const it of vis){ const pr = priceOf(it); if (!pr){ unk++; continue; } const v = lineCost(it, pr); if (it.st === 'done') cart += v; else rest += v; }
+    if (cart || rest) html += `<div class="card" style="padding:12px 14px;margin-top:10px"><div style="display:flex;justify-content:space-between"><span>כבר בעגלה</span><b>~${money(cart)}</b></div><div style="display:flex;justify-content:space-between;margin-top:4px"><span>עוד ברשימה</span><b>~${money(rest)}</b></div><div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid #e3e9e5;font-size:17px"><b>סה"כ משוער</b><b>~${money(cart + rest)}</b></div>${unk ? `<small style="color:#7a8a82;display:block;margin-top:4px">${unk} פריטים עוד בלי מחיר – לוחצים על "מחיר?" ובוחרים את המוצר מהמדף</small>` : ''}${CAT && CAT.stores.rl ? `<small style="color:#7a8a82;display:block;margin-top:4px">מחירים מודגשים: ${esc(CAT.stores.rl.chain)} ${esc(CAT.stores.rl.name)}, עודכנו ${esc(String(CAT.updated).slice(8, 10) + '/' + String(CAT.updated).slice(5, 7))}</small>` : ''}</div>`; }
   box.innerHTML = html;
   box.querySelectorAll('.rw').forEach(attachSwipe);
 }
@@ -1230,6 +1231,7 @@ function attachSwipe(rw){
     const it = S.list.find(i => i.id === id);
     if (a.dataset.a === 'chk') markBought(id, S.settings.check === 'hide' ? 'gone' : 'done');
     else if (a.dataset.a === 'img' && it) viewImg(key(it.name), it.name);
+    else if (a.dataset.a === 'pick' && it) pickProduct(it.name);
     else openEdit(id);
   });
 }
@@ -1403,6 +1405,47 @@ $('#cartInfo').addEventListener('click', () => {
   });
 });
 $('#finBtn').addEventListener('click', openFinish);
+/* ---------- קטלוג מחירים יומי מהסופר (שקיפות מחירים) ---------- */
+let CAT = null; // {updated, stores, by: Map(barcode → [bc,name,rl,oa,w]), rows}
+async function loadCatalog(){
+  try {
+    const r = await fetch('prices/prices.json?d=' + ymd(new Date()), {cache: 'no-cache'}); if (!r.ok) return;
+    const j = await r.json(); if (!j || !Array.isArray(j.rows)) return;
+    CAT = {updated: j.updated, stores: j.stores || {}, rows: j.rows, by: new Map(j.rows.map(x => [x[0], x]))};
+    if (typeof renderAll === 'function' && S && S.list && S.list.length) renderList();
+  } catch(_) {}
+}
+function catRow(name){
+  if (!CAT) return null; const k = key(name);
+  const bc = (S.pick || {})[k]; if (bc && CAT.by.get(bc)) return CAT.by.get(bc);
+  for (const b in S.bc) if (key(S.bc[b]) === k && CAT.by.get(b)) return CAT.by.get(b);
+  return null;
+}
+// מחיר ליחידה של פריט ברשימה: קודם המחיר של היום בסופר, אחרת המחיר האחרון מהקבלות
+function priceOf(it){
+  const c = catRow(it.name); if (c && c[2] != null) return {p: c[2], src: 'cat', row: c};
+  const lp = lastPrice(it.name); return lp ? {p: lp.p, src: 'rcp'} : null;
+}
+function lineCost(it, pr){ return pr.p * (it.unit ? 1 : (it.qty || 1)); }
+function catSearch(q, max){
+  if (!CAT) return []; const ws = norm(q).split(' ').filter(w => w.length > 1); if (!ws.length) return [];
+  const out = [];
+  for (const x of CAT.rows){ const n = x[1]; if (x[2] == null) continue; let ok = true, sc = 0; for (const w of ws){ const i = n.indexOf(w); if (i < 0){ ok = false; break; } sc += i === 0 ? 0 : 1; } if (ok) out.push([sc + n.length / 100, x]); }
+  return out.sort((a, b) => a[0] - b[0]).slice(0, max || 40).map(x => x[1]);
+}
+function pickProduct(name){
+  if (!CAT) return toast('רשימת המחירים עוד נטענת – נסו שוב בעוד רגע');
+  const st = (CAT.stores.rl || {});
+  modal(`<h3>איזה מוצר זה במדף?</h3><p style="margin:0 0 8px;font-size:14px;color:#5b6b63">בוחרים פעם אחת – ומעכשיו "${esc(name)}" יקבל את המחיר של היום ב${esc(st.chain || 'סופר')} ${esc(st.name || '')}.</p>
+    <input class="in" id="ppQ" value="${esc(name)}" placeholder="חיפוש מוצר"><div id="ppL" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
+    <div class="btns"><button class="btn" id="ppNone">בלי מחיר קבוע</button><button class="btn" data-close>סגירה</button></div>`, sh => {
+    const L = sh.querySelector('#ppL'), q = sh.querySelector('#ppQ');
+    const draw = () => { const rs = catSearch(q.value, 40); L.innerHTML = rs.map(x => `<div data-bc="${x[0]}" style="display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid #e9eeeb;cursor:pointer"><span>${esc(x[1])}${x[4] ? ' <small>(לק"ג)</small>' : ''}</span><b style="white-space:nowrap">${money(x[2])}</b></div>`).join('') || '<p style="color:#7a8a82">לא נמצא – נסו מילה אחרת (למשל שם המותג)</p>';
+      L.querySelectorAll('[data-bc]').forEach(d => d.onclick = () => { S.pick = S.pick || {}; S.pick[key(name)] = d.dataset.bc; save(); closeModal(); renderAll(); toast('נשמר – המחיר יתעדכן כל יום'); }); };
+    let t; q.oninput = () => { clearTimeout(t); t = setTimeout(draw, 250); }; draw();
+    sh.querySelector('#ppNone').onclick = () => { if (S.pick) delete S.pick[key(name)]; save(); closeModal(); renderAll(); };
+  });
+}
 /* ---------- אמצעי תשלום + העברה לכיס חכם ---------- */
 const PAYS = [['cash','מזומן'],['max','מקס'],['cal','כאל']];
 function payGuess(r){
@@ -3172,7 +3215,7 @@ function trackChanges(){
   if (n){ chg++; S.sync.dirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 2500); }
 }
 function syncPayload(){
-  return JSON.stringify({v: 1, list: S.list, archive: S.archive, memo: S.memo || [], learn: S.learn, catOv: S.catOv, bc: S.bc, stores: S.stores,
+  return JSON.stringify({v: 1, list: S.list, archive: S.archive, memo: S.memo || [], learn: S.learn, catOv: S.catOv, bc: S.bc, pick: S.pick || {}, stores: S.stores,
     tomb: S.tomb || {}, cfg: {monthMode: S.settings.monthMode, cycleDay: S.settings.cycleDay, mt: S.cfgMt || 0}});
 }
 function mergeIn(R){
@@ -3194,6 +3237,7 @@ function mergeIn(R){
   S.learn = L;
   S.catOv = Object.assign({}, R.catOv || {}, S.catOv);
   S.bc = Object.assign({}, R.bc || {}, S.bc);
+  S.pick = Object.assign({}, R.pick || {}, S.pick || {});
   S.stores = [...new Set([...(S.stores || []), ...(R.stores || [])])].slice(0, 15);
   if (R.cfg && (R.cfg.mt || 0) > (S.cfgMt || 0)){ S.settings.monthMode = R.cfg.monthMode; S.settings.cycleDay = R.cfg.cycleDay; S.cfgMt = R.cfg.mt; }
   const old = Date.now() - 90 * 864e5;
@@ -3571,6 +3615,8 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
     if (hadData || (S.memo || []).length) maybeGreet(mm); else mm();
   }, 900);
 })();
+
+setTimeout(loadCatalog, 1500);
 </script>
 </body>
 </html>

@@ -83,7 +83,7 @@ for key, user, cname, word in CHAINS:
         its = []
         for f in pf: its += [e for e in ET.fromstring(get(s, f).encode('utf-8')).iter() if e.tag.lower() == 'item']
         for it in its:
-            bc = tag(it, 'ItemCode'); nm = tag(it, 'ItemName', 'ItemNm'); pr = tag(it, 'ItemPrice')
+            bc = tag(it, 'ItemCode'); nm = max([tag(it, 'ItemName', 'ItemNm'), tag(it, 'ManufacturerItemDescription')], key=len); pr = tag(it, 'ItemPrice')
             if not bc or not pr: continue
             try: p = round(float(pr), 2)
             except Exception: continue
