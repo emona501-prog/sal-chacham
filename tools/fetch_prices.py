@@ -18,6 +18,13 @@ def text_of(b):
         except Exception: pass
     return b.decode('utf-8', 'ignore')
 def session(user):
+    import time
+    for i in range(5):
+        try: return _session(user)
+        except Exception as e:
+            print('  retry', i, repr(e)[:120]); time.sleep(20)
+    return _session(user)
+def _session(user):
     s = requests.Session(); s.verify = False; s.headers['User-Agent'] = 'Mozilla/5.0'
     r = s.get(BASE + '/login', timeout=40)
     tok = re.search(r'name="csrftoken"\s+content="([^"]+)"', r.text)
