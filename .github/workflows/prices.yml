@@ -1,0 +1,17 @@
+# מוריד פעם ביום את מחירי הסופרים (חוק שקיפות המחירים) ושומר ב-prices/prices.json
+name: Daily prices
+on:
+  schedule: [{cron: '30 4 * * *'}]
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - run: python tools/fetch_prices.py
+      - run: |
+          git config user.name "prices-bot"; git config user.email "bot@users.noreply.github.com"
+          git add prices/prices.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -qm "עדכון מחירים יומי" && git push -q)
