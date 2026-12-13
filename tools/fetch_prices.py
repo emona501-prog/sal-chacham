@@ -1,5 +1,5 @@
 # מוריד את מחירי היום של הסניפים שלנו מאתר שקיפות המחירים (publishedprices) ושומר קובץ מצומצם לסל חכם
-import requests, re, gzip, io, json, sys, zipfile, datetime, urllib3
+import requests, re, gzip, io, json, sys, os, zipfile, datetime, urllib3
 import xml.etree.ElementTree as ET
 urllib3.disable_warnings()
 BASE = 'https://url.publishedprices.co.il'
@@ -40,7 +40,7 @@ def tag(e, *names):
         for c in e.iter():
             if c.tag.lower() == n.lower() and c.text: return c.text.strip()
     return ''
-out = {'updated': datetime.datetime.utcnow().isoformat(timespec='minutes') + 'Z', 'stores': {}, 'items': {}}
+out = {'updated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'stores': {}, 'items': {}}
 for key, user, cname, word in CHAINS:
     try:
         s = session(user)
@@ -60,13 +60,18 @@ for key, user, cname, word in CHAINS:
             if jr: store_id, store_name = jr[0][0], jr[0][1]
         if not store_id: print('  no store found'); continue
         sid3 = store_id.zfill(3)
-        pf = sorted([f for f in files if re.match(r'(?i)pricefull', f) and re.search(r'-0*%s-' % int(store_id), f)])
-        print('  store', store_id, store_name, 'pricefull files:', pf[-2:])
-        if not pf: continue
-        root = ET.fromstring(get(s, pf[-1]).encode('utf-8'))
+        isp = lambda f: re.match(r'(?i)pricefull', f) and re.search(r'-0*%s-' % int(store_id), f)
+        pf = sorted([f for f in files if isp(f)])
+        if not pf: pf = sorted([f for f in listing(s, 'PriceFull') if f and isp(f)]); print('  via search:', len(pf))
+        if not pf:
+            allp = [f for f in listing(s, 'Price') if f]; print('  price-like files:', len(allp), allp[:5]); continue
+        day = lambda f: (re.findall(r'(20\d{6})', f) or [''])[-1]
+        last = max(day(f) for f in pf); pf = [f for f in pf if day(f) == last]
+        print('  store', store_id, store_name, 'pricefull files:', pf)
         n = 0
-        for it in root.iter():
-            if it.tag.lower() != 'item': continue
+        its = []
+        for f in pf: its += [e for e in ET.fromstring(get(s, f).encode('utf-8')).iter() if e.tag.lower() == 'item']
+        for it in its:
             bc = tag(it, 'ItemCode'); nm = tag(it, 'ItemName', 'ItemNm'); pr = tag(it, 'ItemPrice')
             if not bc or not pr: continue
             try: p = round(float(pr), 2)
@@ -82,6 +87,7 @@ for key, user, cname, word in CHAINS:
     except Exception as e:
         print(cname, 'ERROR', repr(e))
 if not out['items']: print('no items – keeping old file'); sys.exit(0)
+os.makedirs('prices', exist_ok=True)
 # פורמט מצומצם: [ברקוד, שם, מחיר רמי לוי, מחיר אושר עד, שקיל]
 rows = [[bc, r['n'], r.get('rl'), r.get('oa'), r.get('w', 0)] for bc, r in out['items'].items()]
 json.dump({'updated': out['updated'], 'stores': out['stores'], 'cols': ['bc', 'name', 'rl', 'oa', 'w'], 'rows': rows}, open('prices/prices.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
