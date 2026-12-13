@@ -1,0 +1,11 @@
+# בדיקה חד-פעמית: האם אתרי שקיפות המחירים נגישים מהשרתים של גיטהאב
+name: Prices access test
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://url.publishedprices.co.il/login https://laibcatalog.co.il/ https://prices.shufersal.co.il/; do
+            echo "== $u"; curl -s -o /dev/null -m 25 -w "status=%{http_code} time=%{time_total}\n" "$u" || echo "FAILED $?"
+          done
