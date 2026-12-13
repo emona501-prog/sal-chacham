@@ -67,7 +67,11 @@ for key, user, cname, word in CHAINS:
             if jr: store_id, store_name = jr[0][0], jr[0][1]
         if not store_id: print('  no store found'); continue
         sid3 = store_id.zfill(3)
-        isp = lambda f: re.match(r'(?i)pricefull', f) and re.search(r'-0*%s-' % int(store_id), f)
+        def isp(f):
+            if not re.match(r'(?i)pricefull', f): return False
+            parts = re.sub(r'\.\w+$', '', f).split('-')[1:]   # [תת-רשת, סניף, תאריך, שעה] או [סניף, תאריך-שעה]
+            st_part = parts[1] if len(parts) >= 4 else parts[0] if parts else ''
+            return st_part.isdigit() and int(st_part) == int(store_id)
         pf = sorted([f for f in files if isp(f)])
         if not pf: pf = sorted([f for f in listing(s, 'PriceFull') if f and isp(f)]); print('  via search:', len(pf))
         if not pf:
