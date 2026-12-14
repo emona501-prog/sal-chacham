@@ -69,6 +69,9 @@ main{padding:12px 12px calc(160px + env(safe-area-inset-bottom));max-width:640px
 .qty.empty{color:#9fb3a8;font-weight:500}
 .delx{border:0;background:transparent;color:#a9b8b0;padding:6px 4px;margin-inline-start:2px;display:grid;place-items:center;border-radius:10px}
 .delx:active{background:#fdecea;color:#c0392b}
+.stp{display:flex;align-items:center;background:#eef4f0;border-radius:12px;flex:none}
+.stp button{border:0;background:transparent;color:#1f5c42;font:inherit;font-weight:800;font-size:22px;width:32px;height:38px;line-height:1;padding:0}
+.stp span{min-width:22px;text-align:center;font-weight:700;color:#1f5c42;font-size:15px;white-space:nowrap}
 .mbx{border:0;background:transparent;color:#b9c6bf;font:inherit;font-weight:800;font-size:19px;width:30px;height:34px;border-radius:10px;margin-inline-start:4px}
 .mbx.on{background:#fff1dc;color:#d97706}
 .mb-tag{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#fff;font-weight:800;font-size:14px;margin-inline-start:6px;vertical-align:middle}
@@ -369,11 +372,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.1';
+const VERSION = '4.2';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'כפתורי פלוס ומינוס בכל שורה – מוסיפים או מורידים כמות בלחיצה',
   'בבחירת מוצר מהמדף: מיון מהזול ליקר או מהיקר לזול, והמוצר המדויק מופיע ראשון',
   'סימן שאלה על מוצר שלא בטוחים בו – בלחיצה על ? בשורה, או כותבים "אולי קטשופ"',
   'כפתור פח ליד כל מוצר ברשימה – מחיקה בלחיצה אחת, עם אפשרות ביטול',
@@ -1198,7 +1202,7 @@ function renderList(){
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
         <div class="nm" data-a="edit">${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); return pr && pr.promo ? `<small style="color:#c2410c;font-weight:700">מבצע היום: ${esc(pr.promo[1])}${pr.applied ? ' (נכלל בסכום)' : ''}</small>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
         ${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
-        <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button><button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div>`;
+        ${it.st === 'open' ? `<div class="stp"><button data-a="minus" aria-label="פחות">−</button><span data-a="edit">${it.qty == null ? 1 : esc(it.unit ? qtyLabel(it) : fmtN(it.qty))}</span><button data-a="plus" aria-label="עוד">+</button></div>` : `<button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>`}<button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div>`;
     }
     html += `</div></div>`;
   }
@@ -1248,6 +1252,12 @@ function attachSwipe(rw){
     else if (a.dataset.a === 'img' && it) viewImg(key(it.name), it.name);
     else if (a.dataset.a === 'pick' && it) pickProduct(it.name);
     else if (a.dataset.a === 'del') delItem(id);
+    else if ((a.dataset.a === 'plus' || a.dataset.a === 'minus') && it){
+      const step = it.unit && /ק"?ג|קילו|ליטר/.test(it.unit) ? 0.5 : 1, cur = it.qty == null ? 1 : it.qty;
+      if (a.dataset.a === 'minus' && cur - step < step / 2) return delItem(id);
+      const nq = Math.round((cur + (a.dataset.a === 'plus' ? step : -step)) * 100) / 100;
+      it.qty = (nq === 1 && !it.unit) ? null : nq; save(); renderAll();
+    }
     else if (a.dataset.a === 'maybe' && it){ it.maybe = !it.maybe || undefined; save(); renderAll(); toast(it.maybe ? `סימן שאלה על "${it.name}" – לבדוק לפני שקונים` : 'הסימן הוסר'); }
     else openEdit(id);
   });
