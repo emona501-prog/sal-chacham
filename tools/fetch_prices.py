@@ -109,14 +109,16 @@ for key, user, cname, word in CHAINS:
                 root_p = ET.fromstring(get(s, f).encode('utf-8'))
                 allp = [e for e in root_p.iter() if e.tag.lower() == 'promotion']
                 print('  promotions in file:', len(allp))
-                if allp: print('  sample:', ET.tostring(allp[0], encoding='unicode')[:900])
+                if allp: print('  sample:', ET.tostring(allp[0], encoding='unicode')[:1500].replace('\n', ' '))
                 for pr in allp:
                     dbg[tag(pr, 'ClubId')] = dbg.get(tag(pr, 'ClubId'), 0) + 1
                     club = tag(pr, 'ClubId')
                     if club and club.strip() not in ('0', '00', '0 - כלל הלקוחות') and 'כלל' not in club: continue
-                    if tag(pr, 'AdditionalIsCoupon') == '1': continue
-                    items = [tag(i, 'ItemCode') for i in pr.iter() if i.tag.lower() == 'item']
-                    items = [x for x in items if x and x in out['items']]
+                    if tag(pr, 'AdditionalIsCoupon') == '1': dbg['coupon'] = dbg.get('coupon', 0) + 1; continue
+                    raw = [tag(i, 'ItemCode') for i in pr.iter() if i.tag.lower() == 'item']
+                    items = [x for x in raw if x and x in out['items']]
+                    if not raw: dbg['noitems'] = dbg.get('noitems', 0) + 1
+                    elif not items: dbg['notinstore'] = dbg.get('notinstore', 0) + 1
                     if not items or len(items) > 400: continue
                     desc = tag(pr, 'PromotionDescription')
                     sd = tag(pr, 'PromotionStartDate')[:10]; ed = tag(pr, 'PromotionEndDate')[:10]
