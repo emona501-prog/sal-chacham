@@ -373,11 +373,13 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.5';
+const VERSION = '4.6';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'החלפת המוצר שנבחר מהמדף: לוחצים על המחיר (עם החץ הקטן) ובוחרים מוצר אחר',
+  'שיפורים ותיקוני באגים',
   'מוצר שכבר ברשימה (גם אם נכתב קצת אחרת) – שואלים אם להוסיף עוד אחד, והכמות מתעדכנת באותה שורה',
   'מוצר שנכתב פעמיים בשני טלפונים – מציעים לאחד לשורה אחת',
   'בחירת מוצר מהמדף: כשהשם לא נמצא, ג׳מיני מחפש איך הוא כתוב בקופה (למשל "חד פעמי" → צלחות, כוסות)',
@@ -549,7 +551,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden){ clea
 /* ---------- עזרים ---------- */
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-const norm = s => String(s||'').replace(/\s+/g,' ').trim();
+// סימני כיוון נסתרים (מגיעים לפעמים מאייפון/וואטסאפ) וניקוד – לא חלק מהשם
+const norm = s => String(s||'').replace(/[\u0591-\u05C7\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]/g,'').replace(/\s+/g,' ').trim();
 const key = s => norm(s).replace(/[״"]/g,'"').replace(/[׳]/g,"'").toLowerCase();
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2,'0');
@@ -1281,7 +1284,7 @@ function renderList(){
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
         <div class="nm" data-a="edit">${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); return pr && pr.promo ? `<small style="color:#c2410c;font-weight:700">מבצע היום: ${esc(pr.promo[1])}${pr.applied ? ' (נכלל בסכום)' : ''}</small>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
-        <div class="ctl">${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
+        <div class="ctl">${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer;display:inline-flex;align-items:center;gap:2px;padding:6px 4px;border-radius:8px;background:${pr.src === 'cat' ? '#eef6f1' : 'transparent'}">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:.75"><path d="M6 9l6 6 6-6"/></svg></span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
         ${it.st === 'open' ? `<div class="stp"><button data-a="minus" aria-label="פחות">−</button><span data-a="edit">${it.qty == null ? 1 : esc(it.unit ? qtyLabel(it) : fmtN(it.qty))}</span><button data-a="plus" aria-label="עוד">+</button></div>` : `<button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>`}<button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div></div>`;
     }
     html += `</div></div>`;
@@ -1585,6 +1588,7 @@ function pickProduct(name){
     <input class="in" id="ppQ" value="${esc(name)}" placeholder="חיפוש מוצר">
     <div id="ppS" style="display:flex;gap:6px;margin-top:8px">${[['', 'מתאים'], ['low', 'זול ← יקר'], ['high', 'יקר ← זול']].map(([k, n]) => `<button type="button" class="btn${(S.settings.ppSort || '') === k ? ' p' : ''}" data-s="${k}" style="flex:1;min-width:0;padding:8px 2px;font-size:14px;white-space:nowrap">${n}</button>`).join('')}</div>
     <div id="ppAI" style="font-size:13px;color:#5b6b63;margin-top:6px"></div>
+    ${(() => { const bc = S.pick && S.pick[key(name)], r = bc && CAT.rows.find(x => String(x[0]) === String(bc)); return r ? `<div style="background:#eef6f1;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px">נבחר עכשיו: <b>${esc(r[1])}</b> · ${money(r[2])}<br><small style="color:#5b6b63">לבחירת מוצר אחר – לוחצים עליו ברשימה למטה</small></div>` : ''; })()}
     <div id="ppL" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
     <div class="btns"><button class="btn" id="ppNone">בלי מחיר קבוע</button><button class="btn" data-close>סגירה</button></div>`, sh => {
     const L = sh.querySelector('#ppL'), q = sh.querySelector('#ppQ');
@@ -1598,7 +1602,7 @@ function pickProduct(name){
       // אין התאמה מלאה – מנסים עם חלק מהמילים, ואז עם ג'מיני
       if (rs.length < 3 && aiKey() && norm(qv)){
         aiFor = qv; L.innerHTML = rs.map(rowHtml).join('') + '<p style="color:#7a8a82">מחפש עם ג׳מיני איך זה כתוב במדף...</p>'; bind();
-        let terms = []; try { terms = await aiShelfTerms(qv); } catch(_) {}
+        let terms = []; try { terms = await Promise.race([aiShelfTerms(qv), new Promise(r => setTimeout(() => r([]), 12000))]); } catch(_) {}
         if (aiFor !== qv || !document.body.contains(L)) return;
         const seen = new Set(rs.map(x => x[0]));
         for (const t of terms) for (const x of catSearch(t, 15, '')) if (!seen.has(x[0])){ seen.add(x[0]); rs.push(x); }
@@ -3759,7 +3763,7 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
 
 /* ---------- הפעלה ---------- */
 (async function init(){
-  try { migrateArchive(); rebuildPx(); save(); } catch(_) {}
+  try { migrateArchive(); rebuildPx(); S.list.forEach(i => { const n = norm(i.name); if (n && n !== i.name) i.name = n; }); save(); } catch(_) {}
   const d = new Date();
   $('#hdate').textContent = `${DAYS[d.getDay()]} · ${hebDate(d) || gdate(d)}`;
   renderAll();
