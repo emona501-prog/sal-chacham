@@ -373,11 +373,13 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.4';
+const VERSION = '4.5';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מוצר שכבר ברשימה (גם אם נכתב קצת אחרת) – שואלים אם להוסיף עוד אחד, והכמות מתעדכנת באותה שורה',
+  'מוצר שנכתב פעמיים בשני טלפונים – מציעים לאחד לשורה אחת',
   'בחירת מוצר מהמדף: כשהשם לא נמצא, ג׳מיני מחפש איך הוא כתוב בקופה (למשל "חד פעמי" → צלחות, כוסות)',
   'כפתורי פלוס ומינוס בכל שורה – מוסיפים או מורידים כמות בלחיצה',
   'בבחירת מוצר מהמדף: מיון מהזול ליקר או מהיקר לזול, והמוצר המדויק מופיע ראשון',
@@ -921,18 +923,92 @@ function viewImg(k, name){
 let undoFn = null;
 function snapList(){ const s = JSON.stringify(S.list); return () => { S.list = JSON.parse(s); save(); renderAll(); }; }
 
+
+/* ---------- זיהוי כפילויות ("קטשופ" / "קטשאפ" / "עגבניה" ו"עגבניות") ---------- */
+const FINAL = {'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
+function simBase(name){ return key(name).replace(/[״"׳'`.,\-()]/g, '').replace(/[ךםןףץ]/g, c => FINAL[c]).replace(/\s+/g, ' ').trim(); }
+function lev(a, b){ if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({length: b.length + 1}, (_, i) => i); for (let i = 1; i <= a.length; i++){ let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++){ const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return d[b.length]; }
+function similarName(a, b){
+  const x = simBase(a), y = simBase(b); if (!x || !y) return false;
+  if (x === y) return true;
+  const nx = x.replace(/ /g, ''), ny = y.replace(/ /g, ''); if (nx === ny) return true;
+  const sk = s => s.replace(/(?!^)[ויא]/g, ''); if (nx.length >= 3 && sk(nx) === sk(ny)) return true;
+  const pl = s => s.replace(/(ימ|ות|ה|ית)$/, '').replace(/י$/, ''); if (Math.max(nx.length, ny.length) >= 4 && pl(nx) === pl(ny) && pl(nx).length >= 3) return true;
+  const L = Math.min(nx.length, ny.length);
+  if (L >= 5 && lev(nx, ny) <= 1) return true;
+  if (L >= 8 && lev(nx, ny) <= 2) return true;
+  return false;
+}
+function findSimilar(name, exceptId){ return S.list.find(i => i.st === 'open' && i.id !== exceptId && similarName(i.name, name)); }
+// כבר יש ברשימה – לשאול אם רוצים עוד אחד
+function askDup(q){
+  const d = q.shift(); if (!d){ return; }
+  const ex = S.list.find(i => i.id === d.exId); if (!ex){ askDup(q); return; }
+  const same = key(ex.name) === key(d.p.name);
+  modal(`<h3 style="text-align:center">כבר יש ${esc(ex.name)} ברשימה</h3>
+    <p style="text-align:center;font-size:16px;margin:4px 0 14px;color:#41524a">${same ? '' : `כתבתם "${esc(d.p.name)}" – זה נראה אותו מוצר. `}${ex.qty != null && ex.qty > 1 ? `כרגע ברשימה: ${esc(qtyLabel(ex))}. ` : ''}התכוונתם לקנות עוד אחד?</p>
+    <div class="btns"><button class="btn big" id="dpNo">לא, מספיק אחד</button><button class="btn big p" id="dpYes">כן, להוסיף עוד</button></div>
+    ${same ? '' : '<button class="link-btn" id="dpSep" style="display:block;margin:12px auto 0">זה מוצר אחר – להוסיף כשורה נפרדת</button>'}`, sh => {
+    const next = () => { closeModal(); if (q.length) setTimeout(() => askDup(q), 150); };
+    sh.querySelector('#dpNo').onclick = () => { toast('לא נוסף – כבר ברשימה'); next(); };
+    sh.querySelector('#dpYes').onclick = () => {
+      const add = d.p.qty != null ? d.p.qty : 1;
+      if (ex.unit && d.p.unit && ex.unit !== d.p.unit) ex.qty = (ex.qty ?? 1); else ex.qty = (ex.qty ?? 1) + add;
+      if (d.maybe) ex.maybe = true; if (d.p.who) ex.who = d.p.who;
+      save(); renderAll(); toast(`${ex.name}: ${qtyLabel(ex) || ex.qty}`); next();
+    };
+    const sp = sh.querySelector('#dpSep'); if (sp) sp.onclick = () => { closeModal(); addItems([Object.assign({}, d.p, {force: true})]); if (q.length) setTimeout(() => askDup(q), 300); };
+  });
+}
+// כפילויות שכבר נמצאות ברשימה (למשל כששניים כתבו אותו מוצר בשני טלפונים)
+let dupBusy = false;
+function checkListDupes(){
+  if (dupBusy || document.getElementById('ov')) return;
+  const open = S.list.filter(i => i.st === 'open'); let skip = {}; try { skip = JSON.parse(localStorage.getItem('sal_dupskip') || '{}'); } catch(_) {}
+  for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++){
+    const a = open[i], b = open[j], pk = [a.id, b.id].sort().join('|');
+    if (skip[pk] || !similarName(a.name, b.name)) continue;
+    dupBusy = true;
+    const qa = a.qty ?? 1, qb = b.qty ?? 1, sameU = (a.unit || '') === (b.unit || '');
+    modal(`<h3 style="text-align:center">${esc(a.name)} מופיע פעמיים</h3>
+      <p style="text-align:center;font-size:16px;margin:4px 0 6px;color:#41524a">ברשימה יש "${esc(a.name)}"${qa > 1 ? ' ' + esc(qtyLabel(a)) : ''} וגם "${esc(b.name)}"${qb > 1 ? ' ' + esc(qtyLabel(b)) : ''}${b.who || a.who ? '' : ' – כנראה שניכם כתבתם אותו'}.</p>
+      <p style="text-align:center;font-size:16px;margin:0 0 14px;font-weight:700">צריך ${sameU ? fmtN(qa + qb) : 'את שניהם'} או שמספיק ${sameU ? fmtN(Math.max(qa, qb)) : 'אחד'}?</p>
+      <div class="btns"><button class="btn big" id="ddOne">מספיק ${sameU ? fmtN(Math.max(qa, qb)) : 'אחד'}</button><button class="btn big p" id="ddSum">צריך ${sameU ? fmtN(qa + qb) : 'את שניהם'}</button></div>
+      <button class="link-btn" id="ddKeep" style="display:block;margin:12px auto 0">אלה מוצרים שונים – להשאיר</button>`, sh => {
+      const done = () => { closeModal(); dupBusy = false; setTimeout(checkListDupes, 300); };
+      const merge = sum => {
+        if (sameU){ const nq = sum ? qa + qb : Math.max(qa, qb); a.qty = (nq === 1 && !a.unit) ? null : nq; }
+        if (b.maybe && a.maybe) a.maybe = true; else if (a.maybe && !b.maybe) delete a.maybe;
+        if (!a.who && b.who) a.who = b.who;
+        S.list = S.list.filter(x => x.id !== b.id); save(); renderAll();
+        toast(`אוחד: ${a.name}${a.qty ? ' ' + qtyLabel(a) : ''}`); done();
+      };
+      sh.querySelector('#ddOne').onclick = () => merge(false);
+      sh.querySelector('#ddSum').onclick = () => merge(true);
+      sh.querySelector('#ddKeep').onclick = () => { skip[pk] = 1; localStorage.setItem('sal_dupskip', JSON.stringify(skip)); done(); };
+      const x = sh.querySelector('[data-close]'); if (x) x.addEventListener('click', () => { dupBusy = false; });
+    });
+    return;
+  }
+}
 function addItems(parsed, opts){
   opts = opts || {};
   if (!parsed.length) return 0;
   const undo = snapList();
-  let n = 0; const ask = [];
+  let n = 0; const ask = [], dups = [], had = [];
+  const bulk = parsed.length > 3;
   for (const p of parsed){
     let name = norm(p.name); if (!name) continue;
     // "אולי קטשופ" / "קטשופ?" – מוצר שלא בטוחים בו
     let maybe = false;
     if (/^אולי\s+/.test(name) || /\?\s*$/.test(name)){ maybe = true; name = norm(name.replace(/^אולי\s+/, '').replace(/\s*\?+\s*$/, '')); if (!name) continue; }
     const k = key(name);
-    const ex = S.list.find(i => i.st === 'open' && key(i.name) === k);
+    const ex = S.list.find(i => i.st === 'open' && key(i.name) === k) || (p.force ? null : findSimilar(name));
+    if (ex && !p.force){
+      // כבר ברשימה: בהוספה בודדת שואלים, בהוספה של הרבה מוצרים פשוט מדלגים
+      if (bulk){ had.push(ex.name); continue; }
+      dups.push({exId: ex.id, p: Object.assign({}, p, {name}), maybe}); continue;
+    }
     if (ex){
       if (p.qty != null){ ex.qty = (ex.qty != null && (ex.unit||'') === (p.unit||'')) ? ex.qty + p.qty : p.qty; ex.unit = p.unit || ex.unit || ''; }
       if (p.who) ex.who = p.who;
@@ -949,8 +1025,10 @@ function addItems(parsed, opts){
     n++;
   }
   save(); renderAll();
-  toast(n === 1 ? `נוסף: ${parsed[0].name}` : `נוספו ${n} פריטים`, 'ביטול', undo);
-  if (ask.length) askFresh(ask);
+  if (n) toast((n === 1 ? `נוסף: ${parsed.find(p => !dups.some(d => d.p.name === norm(p.name))).name || parsed[0].name}` : `נוספו ${n} פריטים`) + (had.length ? ` · ${had.length} כבר היו ברשימה` : ''), 'ביטול', undo);
+  else if (had.length) toast(`כבר ברשימה: ${had.slice(0, 3).join(', ')}${had.length > 3 ? '…' : ''}`);
+  if (dups.length) setTimeout(() => askDup(dups), n ? 250 : 0);
+  else if (ask.length) askFresh(ask);
   return n;
 }
 function askFresh(ids){
@@ -3355,6 +3433,7 @@ async function syncApi(q){
 function applyMerged(){
   // אחרי מיזוג: מה שהגיע מהמכשיר השני לא נחשב שינוי מקומי
   const d = S.sync.dirty; buildHS(); save(); S.sync.dirty = d; renderAll();
+  setTimeout(checkListDupes, 600);
 }
 async function syncNow(manual){
   kisFlush();
@@ -3698,6 +3777,7 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
     if (hadData) modal(`<h3>מה חדש בסל חכם ${VERSION}</h3><ul class="whatsnew">${WHATSNEW.map(w => `<li>${w}</li>`).join('')}</ul><div class="btns"><button class="btn p" data-close>מעולה</button></div>`);
   }
   checkIncoming(); checkJoinLink();
+  setTimeout(() => { if (!document.getElementById('ov')) checkListDupes(); }, 2500);
   if (S.sync && S.sync.code){ setSyncDot('ok'); setTimeout(() => syncNow(), 1200); }
   const fromCakes = importInbox() + checkMemoLink();
   if (fromCakes) toast(fromCakes === 1 ? 'מצרך מ"העוגות של החיים" נכנס למזכר' : `${fromCakes} מצרכים מ"העוגות של החיים" נכנסו למזכר`);
