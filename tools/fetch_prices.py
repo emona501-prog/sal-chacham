@@ -104,10 +104,14 @@ for key, user, cname, word in CHAINS:
         if prf:
             lastd = max(day(f) for f in prf); prf = [f for f in prf if day(f) == lastd]
             print('  promo files:', prf)
-            np = 0
+            np = 0; dbg = {}
             for f in prf:
-                for pr in ET.fromstring(get(s, f).encode('utf-8')).iter():
-                    if pr.tag.lower() != 'promotion': continue
+                root_p = ET.fromstring(get(s, f).encode('utf-8'))
+                allp = [e for e in root_p.iter() if e.tag.lower() == 'promotion']
+                print('  promotions in file:', len(allp))
+                if allp: print('  sample:', ET.tostring(allp[0], encoding='unicode')[:900])
+                for pr in allp:
+                    dbg[tag(pr, 'ClubId')] = dbg.get(tag(pr, 'ClubId'), 0) + 1
                     club = tag(pr, 'ClubId')
                     if club and club.strip() not in ('0', '00', '0 - כלל הלקוחות') and 'כלל' not in club: continue
                     if tag(pr, 'AdditionalIsCoupon') == '1': continue
@@ -122,7 +126,7 @@ for key, user, cname, word in CHAINS:
                     try: dp = round(float(dp), 2) if dp else None
                     except Exception: dp = None
                     out.setdefault('promos', []).append([key, desc, sd, ed, mq, dp, items]); np += 1
-            print('  promos:', np)
+            print('  promos:', np, 'clubs:', dbg)
         print('  items:', n)
     except Exception as e:
         print(cname, 'ERROR', repr(e))
