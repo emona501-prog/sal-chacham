@@ -69,6 +69,9 @@ main{padding:12px 12px calc(160px + env(safe-area-inset-bottom));max-width:640px
 .qty.empty{color:#9fb3a8;font-weight:500}
 .delx{border:0;background:transparent;color:#a9b8b0;padding:6px 4px;margin-inline-start:2px;display:grid;place-items:center;border-radius:10px}
 .delx:active{background:#fdecea;color:#c0392b}
+.mbx{border:0;background:transparent;color:#b9c6bf;font:inherit;font-weight:800;font-size:19px;width:30px;height:34px;border-radius:10px;margin-inline-start:4px}
+.mbx.on{background:#fff1dc;color:#d97706}
+.mb-tag{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#fff;font-weight:800;font-size:14px;margin-inline-start:6px;vertical-align:middle}
 .empty-st{text-align:center;color:#6b7b73;padding:26px 14px;line-height:1.75;font-size:15px}
 .empty-st b{color:#1f5c42}
 /* ---- פנקס ---- */
@@ -366,11 +369,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.9';
+const VERSION = '4.0';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'סימן שאלה על מוצר שלא בטוחים בו – בלחיצה על ? בשורה, או כותבים "אולי קטשופ"',
   'כפתור פח ליד כל מוצר ברשימה – מחיקה בלחיצה אחת, עם אפשרות ביטול',
   'מבצעי היום ברמי לוי תלפיות מופיעים ליד כל מוצר ברשימה – ונכנסים לסכום כשהכמות מתאימה',
   'מחירי היום מרמי לוי תלפיות: בוחרים פעם אחת את המוצר מהמדף, והמחיר מתעדכן לבד כל יום',
@@ -916,16 +920,21 @@ function addItems(parsed, opts){
   const undo = snapList();
   let n = 0; const ask = [];
   for (const p of parsed){
-    const name = norm(p.name); if (!name) continue;
+    let name = norm(p.name); if (!name) continue;
+    // "אולי קטשופ" / "קטשופ?" – מוצר שלא בטוחים בו
+    let maybe = false;
+    if (/^אולי\s+/.test(name) || /\?\s*$/.test(name)){ maybe = true; name = norm(name.replace(/^אולי\s+/, '').replace(/\s*\?+\s*$/, '')); if (!name) continue; }
     const k = key(name);
     const ex = S.list.find(i => i.st === 'open' && key(i.name) === k);
     if (ex){
       if (p.qty != null){ ex.qty = (ex.qty != null && (ex.unit||'') === (p.unit||'')) ? ex.qty + p.qty : p.qty; ex.unit = p.unit || ex.unit || ''; }
       if (p.who) ex.who = p.who;
+      if (maybe) ex.maybe = true;
     } else {
       const cat = p.cat && CATMAP[p.cat] && !needsFreshQ(name) ? p.cat : categorize(name);
       const it = {id: uid(), name, qty: p.qty ?? null, unit: p.unit || '', cat, st: 'open', t: Date.now()};
       if (p.who) it.who = p.who;
+      if (maybe) it.maybe = true;
       S.list.push(it);
       learnAdd(name, cat);
       if (!opts.noAsk && needsFreshQ(name)) ask.push(it.id);
@@ -1186,9 +1195,9 @@ function renderList(){
       html += `<div class="rw" data-id="${it.id}"><div class="bg"><span class="b-del">מחיקה</span><span class="b-buy">קניתי</span></div>
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
-        <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); return pr && pr.promo ? `<small style="color:#c2410c;font-weight:700">מבצע היום: ${esc(pr.promo[1])}${pr.applied ? ' (נכלל בסכום)' : ''}</small>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
+        <div class="nm" data-a="edit">${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); return pr && pr.promo ? `<small style="color:#c2410c;font-weight:700">מבצע היום: ${esc(pr.promo[1])}${pr.applied ? ' (נכלל בסכום)' : ''}</small>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
         ${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
-        <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div>`;
+        <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button><button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div>`;
     }
     html += `</div></div>`;
   }
@@ -1238,6 +1247,7 @@ function attachSwipe(rw){
     else if (a.dataset.a === 'img' && it) viewImg(key(it.name), it.name);
     else if (a.dataset.a === 'pick' && it) pickProduct(it.name);
     else if (a.dataset.a === 'del') delItem(id);
+    else if (a.dataset.a === 'maybe' && it){ it.maybe = !it.maybe || undefined; save(); renderAll(); toast(it.maybe ? `סימן שאלה על "${it.name}" – לבדוק לפני שקונים` : 'הסימן הוסר'); }
     else openEdit(id);
   });
 }
@@ -2149,7 +2159,7 @@ function listText(items, title){
   let txt = `*${title}*\n`;
   for (const c of CATS){
     const its = items.filter(i => i.cat === c.id); if (!its.length) continue;
-    txt += `\n*${c.name}*\n` + its.map(i => `• ${i.name}${qtyLabel(i) ? ' ' + qtyLabel(i) : ''}`).join('\n') + '\n';
+    txt += `\n*${c.name}*\n` + its.map(i => `• ${i.name}${qtyLabel(i) ? ' ' + qtyLabel(i) : ''}${i.maybe ? ' (?)' : ''}`).join('\n') + '\n';
   }
   return txt;
 }
