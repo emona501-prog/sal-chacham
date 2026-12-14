@@ -56,11 +56,11 @@ main{padding:12px 12px calc(160px + env(safe-area-inset-bottom));max-width:640px
 .bg{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-weight:700;color:#fff;background:#ccc}
 .rw.sr .bg{background:#2e9e6a}.rw.sl .bg{background:#d9534f}
 .rw.sr .b-del,.rw.sl .b-buy{opacity:0}
-.row{position:relative;background:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:56px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .22s}
+.row{position:relative;background:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;min-height:56px;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .22s}
 .row.drag{transition:none}
 .chk{width:29px;height:29px;border-radius:9px;border:2px solid #b9cdc2;background:#fff;flex:none;display:grid;place-items:center;padding:0;color:#fff}
 .done .chk{background:#2e7d5b;border-color:#2e7d5b}
-.nm{flex:1;font-size:17px;line-height:1.3;word-break:break-word}
+.nm{flex:1 1 120px;min-width:120px;font-size:17px;line-height:1.3;word-break:break-word}
 .nm small.cheap{color:#1b8a4c;background:#e8f5ee;border-radius:7px;padding:2px 7px;display:inline-block;margin-top:4px}
 .nm small{display:block;font-size:12px;color:#c27c0e;font-weight:600;margin-top:2px}
 .done .nm{text-decoration:line-through;color:#9aa8a1}
@@ -69,10 +69,11 @@ main{padding:12px 12px calc(160px + env(safe-area-inset-bottom));max-width:640px
 .qty.empty{color:#9fb3a8;font-weight:500}
 .delx{border:0;background:transparent;color:#a9b8b0;padding:6px 4px;margin-inline-start:2px;display:grid;place-items:center;border-radius:10px}
 .delx:active{background:#fdecea;color:#c0392b}
+.ctl{display:flex;align-items:center;gap:2px;flex:none;margin-inline-start:auto}
 .stp{display:flex;align-items:center;background:#eef4f0;border-radius:12px;flex:none}
-.stp button{border:0;background:transparent;color:#1f5c42;font:inherit;font-weight:800;font-size:22px;width:32px;height:38px;line-height:1;padding:0}
+.stp button{border:0;background:transparent;color:#1f5c42;font:inherit;font-weight:800;font-size:20px;width:30px;height:34px;line-height:1;padding:0}
 .stp span{min-width:22px;text-align:center;font-weight:700;color:#1f5c42;font-size:15px;white-space:nowrap}
-.mbx{border:0;background:transparent;color:#b9c6bf;font:inherit;font-weight:800;font-size:19px;width:30px;height:34px;border-radius:10px;margin-inline-start:4px}
+.mbx{border:0;background:transparent;color:#b9c6bf;font:inherit;font-weight:800;font-size:18px;width:28px;height:34px;padding:0;border-radius:10px;margin-inline-start:4px}
 .mbx.on{background:#fff1dc;color:#d97706}
 .mb-tag{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#fff;font-weight:800;font-size:14px;margin-inline-start:6px;vertical-align:middle}
 .empty-st{text-align:center;color:#6b7b73;padding:26px 14px;line-height:1.75;font-size:15px}
@@ -372,7 +373,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.2';
+const VERSION = '4.3';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -1201,8 +1202,8 @@ function renderList(){
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
         <div class="nm" data-a="edit">${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); return pr && pr.promo ? `<small style="color:#c2410c;font-weight:700">מבצע היום: ${esc(pr.promo[1])}${pr.applied ? ' (נכלל בסכום)' : ''}</small>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
-        ${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
-        ${it.st === 'open' ? `<div class="stp"><button data-a="minus" aria-label="פחות">−</button><span data-a="edit">${it.qty == null ? 1 : esc(it.unit ? qtyLabel(it) : fmtN(it.qty))}</span><button data-a="plus" aria-label="עוד">+</button></div>` : `<button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>`}<button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div>`;
+        <div class="ctl">${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
+        ${it.st === 'open' ? `<div class="stp"><button data-a="minus" aria-label="פחות">−</button><span data-a="edit">${it.qty == null ? 1 : esc(it.unit ? qtyLabel(it) : fmtN(it.qty))}</span><button data-a="plus" aria-label="עוד">+</button></div>` : `<button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>`}<button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div></div>`;
     }
     html += `</div></div>`;
   }
