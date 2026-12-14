@@ -94,6 +94,35 @@ for key, user, cname, word in CHAINS:
             if w == '1': rec['w'] = 1
             n += 1
         out['stores'][key] = {'chain': cname, 'name': store_name, 'id': store_id, 'file': pf[-1], 'count': n}
+        # מבצעים של הסניף (PromoFull) – רק מבצעים פתוחים לכולם, עם תאריכים
+        def isprom(f):
+            if not re.match(r'(?i)promofull', f): return False
+            parts = re.sub(r'\.\w+$', '', f).split('-')[1:]
+            st_part = parts[1] if len(parts) >= 4 else parts[0] if parts else ''
+            return st_part.isdigit() and int(st_part) == int(store_id)
+        prf = sorted([f for f in files if isprom(f)])
+        if prf:
+            lastd = max(day(f) for f in prf); prf = [f for f in prf if day(f) == lastd]
+            print('  promo files:', prf)
+            np = 0
+            for f in prf:
+                for pr in ET.fromstring(get(s, f).encode('utf-8')).iter():
+                    if pr.tag.lower() != 'promotion': continue
+                    club = tag(pr, 'ClubId')
+                    if club and club.strip() not in ('0', '00', '0 - כלל הלקוחות') and 'כלל' not in club: continue
+                    if tag(pr, 'AdditionalIsCoupon') == '1': continue
+                    items = [tag(i, 'ItemCode') for i in pr.iter() if i.tag.lower() == 'item']
+                    items = [x for x in items if x and x in out['items']]
+                    if not items or len(items) > 400: continue
+                    desc = tag(pr, 'PromotionDescription')
+                    sd = tag(pr, 'PromotionStartDate')[:10]; ed = tag(pr, 'PromotionEndDate')[:10]
+                    mq = tag(pr, 'MinQty'); dp = tag(pr, 'DiscountedPrice')
+                    try: mq = float(mq) if mq else None
+                    except Exception: mq = None
+                    try: dp = round(float(dp), 2) if dp else None
+                    except Exception: dp = None
+                    out.setdefault('promos', []).append([key, desc, sd, ed, mq, dp, items]); np += 1
+            print('  promos:', np)
         print('  items:', n)
     except Exception as e:
         print(cname, 'ERROR', repr(e))
@@ -101,5 +130,5 @@ if not out['items']: print('no items – keeping old file'); sys.exit(0)
 os.makedirs('prices', exist_ok=True)
 # פורמט מצומצם: [ברקוד, שם, מחיר רמי לוי, מחיר אושר עד, שקיל]
 rows = [[bc, r['n'], r.get('rl'), r.get('oa'), r.get('w', 0)] for bc, r in out['items'].items()]
-json.dump({'updated': out['updated'], 'stores': out['stores'], 'cols': ['bc', 'name', 'rl', 'oa', 'w'], 'rows': rows}, open('prices/prices.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+json.dump({'updated': out['updated'], 'stores': out['stores'], 'cols': ['bc', 'name', 'rl', 'oa', 'w'], 'rows': rows, 'promos': out.get('promos', [])}, open('prices/prices.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('saved', len(rows), 'products')
