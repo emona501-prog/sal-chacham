@@ -373,11 +373,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.3';
+const VERSION = '4.4';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'בחירת מוצר מהמדף: כשהשם לא נמצא, ג׳מיני מחפש איך הוא כתוב בקופה (למשל "חד פעמי" → צלחות, כוסות)',
   'כפתורי פלוס ומינוס בכל שורה – מוסיפים או מורידים כמות בלחיצה',
   'בבחירת מוצר מהמדף: מיון מהזול ליקר או מהיקר לזול, והמוצר המדויק מופיע ראשון',
   'סימן שאלה על מוצר שלא בטוחים בו – בלחיצה על ? בשורה, או כותבים "אולי קטשופ"',
@@ -1468,37 +1469,69 @@ function priceOf(it){
   const lp = lastPrice(it.name); return lp ? {p: lp.p, src: 'rcp'} : null;
 }
 function lineCost(it, pr){ return pr.p * (it.unit ? 1 : (it.qty || 1)); }
-function catSearch(q, max, sort){
-  if (!CAT) return []; const ws = norm(q).split(' ').filter(w => w.length > 1); if (!ws.length) return [];
+function catSearch(q, max, sort, loose){
+  if (!CAT) return []; const ws = norm(q).toLowerCase().split(' ').filter(w => w.length > 1); if (!ws.length) return [];
   const out = [];
   for (const x of CAT.rows){
-    const n = x[1]; if (x[2] == null) continue; let ok = true, sc = 0;
+    const n = String(x[1]).toLowerCase(); if (x[2] == null) continue; let miss = 0, sc = 0;
     for (const w of ws){
-      const i = n.indexOf(w); if (i < 0){ ok = false; break; }
+      const i = n.indexOf(w); if (i < 0){ miss++; continue; }
       // מילה שלמה ("סוכר לבן") לפני חלק ממילה ("סוכריות")
       const st = i === 0 || /[\s\-"'(]/.test(n[i - 1]), en = (i + w.length >= n.length) || /[\s\-"'),0-9]/.test(n[i + w.length]);
       sc += (i === 0 ? 0 : 1) + (st ? 0 : 2) + (en ? 0 : 3);
     }
-    if (ok) out.push([sc + n.length / 200, x]);
+    // בחיפוש רגיל – כל המילים; בחיפוש "רופף" – מספיקה חלק מהמילים (מי שמתאים ליותר מילים קודם)
+    if (miss === 0 || (loose && miss < ws.length)) out.push([miss * 20 + sc + n.length / 200, x]);
   }
   out.sort((a, b) => a[0] - b[0]);
-  // במיון לפי מחיר – רק התאמות של מילה שלמה (בלי "סוכריות" כשמחפשים "סוכר"), אם יש מספיק
-  let pool = out; if (sort){ const whole = out.filter(x => x[0] < ws.length * 1 + 1); if (whole.length >= 5) pool = whole; }
+  let pool = out; if (sort){ const whole = out.filter(x => x[0] < ws.length + 1); if (whole.length >= 5) pool = whole; }
   let rs = pool.slice(0, sort ? 150 : (max || 40)).map(x => x[1]);
   if (sort === 'low') rs.sort((a, b) => a[2] - b[2]); else if (sort === 'high') rs.sort((a, b) => b[2] - a[2]);
   return rs.slice(0, max || 40);
+}
+// ג'מיני מציע איך המוצר כתוב במדף (שמות קצרים כמו בקופה) – נשמר לפעם הבאה
+async function aiShelfTerms(name){
+  S.aiTerms = S.aiTerms || {}; const k = key(name);
+  if (S.aiTerms[k]) return S.aiTerms[k];
+  const r = await gemini(`מוצר מרשימת קניות של משפחה בישראל: "${name}".
+החזר JSON: {"terms":["...", ...]} – 3 עד 6 ביטויי חיפוש קצרים (מילה או שתיים) כפי שהמוצר כתוב בשמות מוצרים בקופה של רמי לוי, בעברית. שמות המוצרים שם קצרים (עד 20 תווים).
+לדוגמה: "חד פעמי רגיל" → ["צלחות חד פעמי","כוסות חד פעמי","סכום חד פעמי","מזלגות"]; "דפים a4" → ["נייר A4","נייר לבן A4"]; "קטשופ" → ["קטשופ"].`, []);
+  const t = (r && Array.isArray(r.terms) ? r.terms : []).map(x => norm(String(x))).filter(Boolean).slice(0, 6);
+  if (t.length){ S.aiTerms[k] = t; save(); }
+  return t;
 }
 function pickProduct(name){
   if (!CAT) return toast('רשימת המחירים עוד נטענת – נסו שוב בעוד רגע');
   const st = (CAT.stores.rl || {});
   modal(`<h3>איזה מוצר זה במדף?</h3><p style="margin:0 0 8px;font-size:14px;color:#5b6b63">בוחרים פעם אחת – ומעכשיו "${esc(name)}" יקבל את המחיר של היום ב${esc(st.chain || 'סופר')} ${esc(st.name || '')}.</p>
     <input class="in" id="ppQ" value="${esc(name)}" placeholder="חיפוש מוצר">
-    <div id="ppS" style="display:flex;gap:6px;margin-top:8px">${[['', 'הכי מתאים'], ['low', 'מהזול ליקר'], ['high', 'מהיקר לזול']].map(([k, n]) => `<button type="button" class="btn${(S.settings.ppSort || '') === k ? ' p' : ''}" data-s="${k}" style="flex:1;padding:8px 4px;font-size:14px">${n}</button>`).join('')}</div>
+    <div id="ppS" style="display:flex;gap:6px;margin-top:8px">${[['', 'מתאים'], ['low', 'זול ← יקר'], ['high', 'יקר ← זול']].map(([k, n]) => `<button type="button" class="btn${(S.settings.ppSort || '') === k ? ' p' : ''}" data-s="${k}" style="flex:1;min-width:0;padding:8px 2px;font-size:14px;white-space:nowrap">${n}</button>`).join('')}</div>
+    <div id="ppAI" style="font-size:13px;color:#5b6b63;margin-top:6px"></div>
     <div id="ppL" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
     <div class="btns"><button class="btn" id="ppNone">בלי מחיר קבוע</button><button class="btn" data-close>סגירה</button></div>`, sh => {
     const L = sh.querySelector('#ppL'), q = sh.querySelector('#ppQ');
-    const draw = () => { const rs = catSearch(q.value, 40, S.settings.ppSort || ''); L.innerHTML = rs.map(x => `<div data-bc="${x[0]}" style="display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid #e9eeeb;cursor:pointer"><span>${esc(x[1])}${x[4] ? ' <small>(לק"ג)</small>' : ''}</span><b style="white-space:nowrap">${money(x[2])}</b></div>`).join('') || '<p style="color:#7a8a82">לא נמצא – נסו מילה אחרת (למשל שם המותג)</p>';
-      L.querySelectorAll('[data-bc]').forEach(d => d.onclick = () => { S.pick = S.pick || {}; S.pick[key(name)] = d.dataset.bc; save(); closeModal(); renderAll(); toast('נשמר – המחיר יתעדכן כל יום'); }); };
+    const AI = sh.querySelector('#ppAI'); let aiFor = '';
+    const rowHtml = x => `<div data-bc="${x[0]}" style="display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid #e9eeeb;cursor:pointer"><span>${esc(x[1])}${x[4] ? ' <small>(לק"ג)</small>' : ''}</span><b style="white-space:nowrap">${money(x[2])}</b></div>`;
+    const bind = () => L.querySelectorAll('[data-bc]').forEach(d => d.onclick = () => { S.pick = S.pick || {}; S.pick[key(name)] = d.dataset.bc; save(); closeModal(); renderAll(); toast('נשמר – המחיר יתעדכן כל יום'); });
+    const sortRs = rs => { const so = S.settings.ppSort || ''; if (so === 'low') rs.sort((a, b) => a[2] - b[2]); else if (so === 'high') rs.sort((a, b) => b[2] - a[2]); return rs; };
+    const draw = async () => {
+      const qv = q.value, so = S.settings.ppSort || '';
+      let rs = catSearch(qv, 40, so); AI.innerHTML = '';
+      // אין התאמה מלאה – מנסים עם חלק מהמילים, ואז עם ג'מיני
+      if (rs.length < 3 && aiKey() && norm(qv)){
+        aiFor = qv; L.innerHTML = rs.map(rowHtml).join('') + '<p style="color:#7a8a82">מחפש עם ג׳מיני איך זה כתוב במדף...</p>'; bind();
+        let terms = []; try { terms = await aiShelfTerms(qv); } catch(_) {}
+        if (aiFor !== qv || !document.body.contains(L)) return;
+        const seen = new Set(rs.map(x => x[0]));
+        for (const t of terms) for (const x of catSearch(t, 15, '')) if (!seen.has(x[0])){ seen.add(x[0]); rs.push(x); }
+        if (terms.length) AI.innerHTML = 'חיפשתי גם: ' + terms.map(t => `<a href="#" data-t="${esc(t)}" style="color:#1f5c42;font-weight:700">${esc(t)}</a>`).join(' · ');
+        AI.querySelectorAll('[data-t]').forEach(a => a.onclick = e => { e.preventDefault(); q.value = a.dataset.t; draw(); });
+        rs = sortRs(rs).slice(0, 40);
+      }
+      if (rs.length < 3){ const seen = new Set(rs.map(x => x[0])); for (const x of catSearch(qv, 30, so, true)) if (!seen.has(x[0])){ seen.add(x[0]); rs.push(x); } }
+      L.innerHTML = rs.map(rowHtml).join('') || '<p style="color:#7a8a82">לא נמצא – נסו מילה אחרת (למשל שם המותג או "צלחות", "כוסות")</p>';
+      bind();
+    };
     let t; q.oninput = () => { clearTimeout(t); t = setTimeout(draw, 250); }; draw();
     sh.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.settings.ppSort = b.dataset.s; save(); sh.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('p', x === b)); L.scrollTop = 0; draw(); });
     sh.querySelector('#ppNone').onclick = () => { if (S.pick) delete S.pick[key(name)]; save(); closeModal(); renderAll(); };
