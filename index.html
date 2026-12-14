@@ -364,11 +364,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '3.7';
+const VERSION = '3.8';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מבצעי היום ברמי לוי תלפיות מופיעים ליד כל מוצר ברשימה – ונכנסים לסכום כשהכמות מתאימה',
   'מחירי היום מרמי לוי תלפיות: בוחרים פעם אחת את המוצר מהמדף, והמחיר מתעדכן לבד כל יום',
   'מחיר משוער ליד כל מוצר ברשימה, וסיכום למטה: כמה כבר בעגלה וכמה תעלה כל הקנייה',
   'בסיום קנייה בוחרים איך שילמתם (מזומן / מקס / כאל) – והסכום נרשם לבד גם בכיס חכם',
@@ -1181,7 +1182,7 @@ function renderList(){
       html += `<div class="rw" data-id="${it.id}"><div class="bg"><span class="b-del">מחיקה</span><span class="b-buy">קניתי</span></div>
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
-        <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
+        <div class="nm" data-a="edit">${esc(it.name)}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); return pr && pr.promo ? `<small style="color:#c2410c;font-weight:700">מבצע היום: ${esc(pr.promo[1])}${pr.applied ? ' (נכלל בסכום)' : ''}</small>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
         ${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}</span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
         <button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button></div></div>`;
     }
@@ -1411,7 +1412,8 @@ async function loadCatalog(){
   try {
     const r = await fetch('prices/prices.json?d=' + ymd(new Date()), {cache: 'no-cache'}); if (!r.ok) return;
     const j = await r.json(); if (!j || !Array.isArray(j.rows)) return;
-    CAT = {updated: j.updated, stores: j.stores || {}, rows: j.rows, by: new Map(j.rows.map(x => [x[0], x]))};
+    CAT = {updated: j.updated, stores: j.stores || {}, rows: j.rows, by: new Map(j.rows.map(x => [x[0], x])), promo: new Map()};
+    for (const p of j.promos || []) for (const bc of p[6] || []){ if (!CAT.promo.has(bc)) CAT.promo.set(bc, []); CAT.promo.get(bc).push(p); }
     if (typeof renderAll === 'function' && S && S.list && S.list.length) renderList();
   } catch(_) {}
 }
@@ -1422,8 +1424,20 @@ function catRow(name){
   return null;
 }
 // מחיר ליחידה של פריט ברשימה: קודם המחיר של היום בסופר, אחרת המחיר האחרון מהקבלות
+// מבצע שתקף ביום הקנייה (היום) למוצר הזה בסניף
+function promoOf(row, day){
+  if (!CAT || !row) return null; const d = day || ymd(new Date());
+  const L = (CAT.promo.get(row[0]) || []).filter(p => p[0] === 'rl' && (!p[2] || p[2] <= d) && (!p[3] || p[3] >= d));
+  return L.length ? L.sort((a, b) => (a[5] && a[4] ? a[5] / a[4] : 1e9) - (b[5] && b[4] ? b[5] / b[4] : 1e9))[0] : null;
+}
 function priceOf(it){
-  const c = catRow(it.name); if (c && c[2] != null) return {p: c[2], src: 'cat', row: c};
+  const c = catRow(it.name);
+  if (c && c[2] != null){
+    const pr = promoOf(c), q = it.unit ? 1 : (it.qty || 1);
+    // מחיר מבצע נכנס לחישוב רק כשהכמות ברשימה מגיעה לכמות של המבצע, ובלי תנאי "מעל X ש"ח"
+    if (pr && pr[4] >= 1 && pr[5] > 0 && q >= pr[4] && !/מעל/.test(pr[1]) && pr[5] / pr[4] < c[2]) return {p: pr[5] / pr[4], src: 'cat', row: c, promo: pr, applied: true};
+    return {p: c[2], src: 'cat', row: c, promo: pr};
+  }
   const lp = lastPrice(it.name); return lp ? {p: lp.p, src: 'rcp'} : null;
 }
 function lineCost(it, pr){ return pr.p * (it.unit ? 1 : (it.qty || 1)); }
