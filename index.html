@@ -369,11 +369,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.0';
+const VERSION = '4.1';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'בבחירת מוצר מהמדף: מיון מהזול ליקר או מהיקר לזול, והמוצר המדויק מופיע ראשון',
   'סימן שאלה על מוצר שלא בטוחים בו – בלחיצה על ? בשורה, או כותבים "אולי קטשופ"',
   'כפתור פח ליד כל מוצר ברשימה – מחיקה בלחיצה אחת, עם אפשרות ביטול',
   'מבצעי היום ברמי לוי תלפיות מופיעים ליד כל מוצר ברשימה – ונכנסים לסכום כשהכמות מתאימה',
@@ -1456,22 +1457,39 @@ function priceOf(it){
   const lp = lastPrice(it.name); return lp ? {p: lp.p, src: 'rcp'} : null;
 }
 function lineCost(it, pr){ return pr.p * (it.unit ? 1 : (it.qty || 1)); }
-function catSearch(q, max){
+function catSearch(q, max, sort){
   if (!CAT) return []; const ws = norm(q).split(' ').filter(w => w.length > 1); if (!ws.length) return [];
   const out = [];
-  for (const x of CAT.rows){ const n = x[1]; if (x[2] == null) continue; let ok = true, sc = 0; for (const w of ws){ const i = n.indexOf(w); if (i < 0){ ok = false; break; } sc += i === 0 ? 0 : 1; } if (ok) out.push([sc + n.length / 100, x]); }
-  return out.sort((a, b) => a[0] - b[0]).slice(0, max || 40).map(x => x[1]);
+  for (const x of CAT.rows){
+    const n = x[1]; if (x[2] == null) continue; let ok = true, sc = 0;
+    for (const w of ws){
+      const i = n.indexOf(w); if (i < 0){ ok = false; break; }
+      // מילה שלמה ("סוכר לבן") לפני חלק ממילה ("סוכריות")
+      const st = i === 0 || /[\s\-"'(]/.test(n[i - 1]), en = (i + w.length >= n.length) || /[\s\-"'),0-9]/.test(n[i + w.length]);
+      sc += (i === 0 ? 0 : 1) + (st ? 0 : 2) + (en ? 0 : 3);
+    }
+    if (ok) out.push([sc + n.length / 200, x]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  // במיון לפי מחיר – רק התאמות של מילה שלמה (בלי "סוכריות" כשמחפשים "סוכר"), אם יש מספיק
+  let pool = out; if (sort){ const whole = out.filter(x => x[0] < ws.length * 1 + 1); if (whole.length >= 5) pool = whole; }
+  let rs = pool.slice(0, sort ? 150 : (max || 40)).map(x => x[1]);
+  if (sort === 'low') rs.sort((a, b) => a[2] - b[2]); else if (sort === 'high') rs.sort((a, b) => b[2] - a[2]);
+  return rs.slice(0, max || 40);
 }
 function pickProduct(name){
   if (!CAT) return toast('רשימת המחירים עוד נטענת – נסו שוב בעוד רגע');
   const st = (CAT.stores.rl || {});
   modal(`<h3>איזה מוצר זה במדף?</h3><p style="margin:0 0 8px;font-size:14px;color:#5b6b63">בוחרים פעם אחת – ומעכשיו "${esc(name)}" יקבל את המחיר של היום ב${esc(st.chain || 'סופר')} ${esc(st.name || '')}.</p>
-    <input class="in" id="ppQ" value="${esc(name)}" placeholder="חיפוש מוצר"><div id="ppL" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
+    <input class="in" id="ppQ" value="${esc(name)}" placeholder="חיפוש מוצר">
+    <div id="ppS" style="display:flex;gap:6px;margin-top:8px">${[['', 'הכי מתאים'], ['low', 'מהזול ליקר'], ['high', 'מהיקר לזול']].map(([k, n]) => `<button type="button" class="btn${(S.settings.ppSort || '') === k ? ' p' : ''}" data-s="${k}" style="flex:1;padding:8px 4px;font-size:14px">${n}</button>`).join('')}</div>
+    <div id="ppL" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
     <div class="btns"><button class="btn" id="ppNone">בלי מחיר קבוע</button><button class="btn" data-close>סגירה</button></div>`, sh => {
     const L = sh.querySelector('#ppL'), q = sh.querySelector('#ppQ');
-    const draw = () => { const rs = catSearch(q.value, 40); L.innerHTML = rs.map(x => `<div data-bc="${x[0]}" style="display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid #e9eeeb;cursor:pointer"><span>${esc(x[1])}${x[4] ? ' <small>(לק"ג)</small>' : ''}</span><b style="white-space:nowrap">${money(x[2])}</b></div>`).join('') || '<p style="color:#7a8a82">לא נמצא – נסו מילה אחרת (למשל שם המותג)</p>';
+    const draw = () => { const rs = catSearch(q.value, 40, S.settings.ppSort || ''); L.innerHTML = rs.map(x => `<div data-bc="${x[0]}" style="display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid #e9eeeb;cursor:pointer"><span>${esc(x[1])}${x[4] ? ' <small>(לק"ג)</small>' : ''}</span><b style="white-space:nowrap">${money(x[2])}</b></div>`).join('') || '<p style="color:#7a8a82">לא נמצא – נסו מילה אחרת (למשל שם המותג)</p>';
       L.querySelectorAll('[data-bc]').forEach(d => d.onclick = () => { S.pick = S.pick || {}; S.pick[key(name)] = d.dataset.bc; save(); closeModal(); renderAll(); toast('נשמר – המחיר יתעדכן כל יום'); }); };
     let t; q.oninput = () => { clearTimeout(t); t = setTimeout(draw, 250); }; draw();
+    sh.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.settings.ppSort = b.dataset.s; save(); sh.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('p', x === b)); L.scrollTop = 0; draw(); });
     sh.querySelector('#ppNone').onclick = () => { if (S.pick) delete S.pick[key(name)]; save(); closeModal(); renderAll(); };
   });
 }
