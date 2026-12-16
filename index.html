@@ -379,11 +379,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '4.9';
+const VERSION = '5.0';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'רואים מי הוסיף כל מוצר: מה שאשתך מוסיפה בוורוד ומה שאתה מוסיף בכחול (בהגדרות בוחרים מי משתמש בטלפון)',
   'המערכת לומדת את השפה שלכם: מתחת למוצר שהיא לא מכירה – "התכוונתם ל..." עם הצעות. בחירה אחת והיא זוכרת לתמיד, גם בטלפון השני',
   'בחלון בחירת המוצר: "ללמד את המערכת למה התכוונתם" – כותבים פעם אחת מה הכוונה',
   'בחירת מוצר מהמדף מבינה את הקיצורים שלכם ("חד פעמי שבת", "חד פעמי קר חם") ומציגה תוצאות מיד',
@@ -491,7 +492,7 @@ const MULTI = new Set(KWLIST.filter(x => x[0].includes(' ')).map(x => x[0]));
 
 const HEADS = new Set(['מיץ','רוטב','שמן','נוזל','אבקת','חזה','גבינת','נייר','מי','ממרח','דגני','פירורי','משחת','מברשת','מברשות','ג\'ל','תחליב','בצק','רסק','טבליות','מטהר','כרעיים','שוקיים','כנפיים','פרוסות','ריבת','עוגת','תבלין','מרכך','קרם','חבילת','קופסת','סכין','סכיני','מגבות','מגבוני','שקיות','שקית','חטיף','מעדן','משקה','קציצות','שניצל','חלב','גבינה','לחם','שוקולד','סלט','תה','קפה','מרק','אבקה','ספריי','צבע','קוטל','מסיר','מנקה','פתיתי','גרגירי','זרעי','גרעיני','נרות','כלי','מגש','תבנית','תבניות','קמח','סוכר','אורז','פלפל','בשר','עלי','בצל','תפוחי','תפוח','יין','מיונז','טונה','זיתים','פסטה','שריר','פילה','בורקס','כבד','נתחי','סיגרים','פשטידת']);
 const HEAD_FOODS = ['חלב','גבינה','לחם','שוקולד','סלט','תה','קפה','מרק','קמח','סוכר','אורז','פלפל','בשר','בצל','תפוח','יין','מיונז','טונה','זיתים','פסטה','בורקס'];
-const MODS = new Set(['לבן','לבנה','לבנים','לבנות','מלא','מלאה','מלאים','אדום','אדומה','אדומים','צהוב','צהובה','צהובים','ירוק','ירוקה','ירוקים','שחור','שחורה','שחורים','מתוק','מתוקה','מתוקים','חמוץ','חמוצה','טחון','טחונה','מגורדת','מגורד','קטן','קטנה','קטנים','גדול','גדולה','גדולים','דל','דלת','שומן','קל','קלה','בולגרית','צפתית','שרי','בלדי','זית','קנולה','חמניות','כלים','כביסה','רצפה','ידיים','גוף','שיער','שיניים','אפייה','סופג','כסף','טואלט','סויה','שקדים','קוקוס','זבל','מינרליים','טבעיים','טרי','טרייה','טריים','טריות','קפוא','קפואה','קפואים','קפואות','פרוס','פרוסה','מעושן','מעושנת','מבושל','אורגני','אורגנית','דיאט','זירו','ללא','בלי','עם','של','ביתי','ביתית','מלוח','מלוחים','מסוכר','מיובש','מיובשים','שלם','שלמה','שלמים','חתוך','חתוכה','קלוי','קלויים','בקופסה','בשקית','למדיח','לכביסה','לתינוק','לתינוקות','אוזניים','גילוח','רחצה','החתלה','וניל','שבת','נשמה','הגשה','הקפאה','אדמה','בוקר','הזרוע','בקר','טלה','עגל','בשרי','פרווה','חלבי','טבעול']);
+const MODS = new Set(['לבן','לבנה','לבנים','לבנות','מלא','מלאה','מלאים','אדום','אדומה','אדומים','צהוב','צהובה','צהובים','ירוק','ירוקה','ירוקים','שחור','שחורה','שחורים','מתוק','מתוקה','מתוקים','חמוץ','חמוצה','טחון','טחונה','מגורדת','מגורד','קטן','קטנה','קטנים','גדול','גדולה','גדולים','דל','דלת','שומן','קל','קלה','בולגרית','צפתית','שרי','בלדי','זית','קנולה','חמניות','כלים','כביסה','רצפה','ידיים','גוף','שיער','שיניים','אפייה','סופג','כסף','טואלט','סויה','שקדים','קוקוס','זבל','מינרליים','טבעיים','טרי','טרייה','טריים','טריות','קפוא','קפואה','קפואים','קפואות','פרוס','פרוסה','מעושן','מעושנת','מבושל','אורגני','אורגנית','דיאט','זירו','ללא','בלי','עם','של','ביתי','ביתית','מלוח','מלוחים','מסוכר','מיובש','מיובשים','שלם','שלמה','שלמים','חתוך','חתוכה','קלוי','קלויים','בקופסה','בשקית','שימורים','בשימורים','משומר','משומרת','משומרים','משומרות','קופסה','קופסא','בקופסא','בצנצנת','בפחית','גרגרים','גרגירים','למדיח','לכביסה','לתינוק','לתינוקות','אוזניים','גילוח','רחצה','החתלה','וניל','שבת','נשמה','הגשה','הקפאה','אדמה','בוקר','הזרוע','בקר','טלה','עגל','בשרי','פרווה','חלבי','טבעול']);
 
 const VOICE_FIX = {'מלווח':'מלאווח','מלוואח':'מלאווח','מלאוח':'מלאווח','גחנון':"ג'חנון",'קוטג':"קוטג'",'צ׳יפס':"צ'יפס",'ציפס':"צ'יפס",'שוקו':'שוקו','טבעו-על':'טבעול'};
 const NUMW = {'אחד':1,'אחת':1,'שניים':2,'שתיים':2,'שני':2,'שתי':2,'שנים':2,'שלוש':3,'שלושה':3,'ארבע':4,'ארבעה':4,'חמש':5,'חמישה':5,'שש':6,'שישה':6,'שבע':7,'שבעה':7,'שמונה':8,'תשע':9,'תשעה':9,'עשר':10,'עשרה':10,'תריסר':12,'עשרים':20,'שלושים':30,'חצי':0.5};
@@ -954,6 +955,8 @@ function similarName(a, b){
 }
 function findSimilar(name, exceptId){ return S.list.find(i => i.st === 'open' && i.id !== exceptId && similarName(i.name, name)); }
 // כבר יש ברשימה – לשאול אם רוצים עוד אחד
+// מי משתמש בטלפון הזה: h = אני (כחול), w = אשתי (ורוד). ברירת מחדל: אייפון = אשתי
+function myWho(){ try { const v = localStorage.getItem('sal_me'); if (v) return v; } catch(_) {} return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document ? 'w' : 'h'; }
 function askDup(q){
   const d = q.shift(); if (!d){ return; }
   const ex = S.list.find(i => i.id === d.exId); if (!ex){ askDup(q); return; }
@@ -1028,7 +1031,7 @@ function addItems(parsed, opts){
       if (maybe) ex.maybe = true;
     } else {
       const cat = p.cat && CATMAP[p.cat] && !needsFreshQ(name) ? p.cat : categorize(name);
-      const it = {id: uid(), name, qty: p.qty ?? null, unit: p.unit || '', cat, st: 'open', t: Date.now()};
+      const it = {id: uid(), name, qty: p.qty ?? null, unit: p.unit || '', cat, st: 'open', t: Date.now(), by: myWho()};
       if (p.who) it.who = p.who;
       if (maybe) it.maybe = true;
       S.list.push(it);
@@ -1293,7 +1296,7 @@ function renderList(){
       html += `<div class="rw" data-id="${it.id}"><div class="bg"><span class="b-del">מחיקה</span><span class="b-buy">קניתי</span></div>
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
-        <div class="nm" data-a="edit">${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); if (!pr || !pr.promo) return ''; const v = promoValue(pr.promo, pr.row); return `<small class="promo ${v.lvl}">${v.lvl === 'hot' ? 'מבצע משתלם: ' : 'מבצע היום: '}${esc(pr.promo[1])}${v.save > 0 ? ` · חוסכים ${money(v.save)}` : ''}${pr.applied ? ' (נכלל בסכום)' : ''}</small>`; })()}${(() => { if (it.st !== 'open' || it.noSug || S.settings.sugOff || !CAT || priceOf(it)) return ''; const sg = suggestFor(it.name); return sg.length ? `<span class="sug">התכוונתם ל<a data-a="sug" data-bc="${sg[0][0]}">${esc(sg[0][1])} ${money(sg[0][2])}</a>? <a data-a="pick" class="x">משהו אחר</a> <a data-a="nosug" class="x">לא צריך</a></span>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
+        <div class="nm" data-a="edit"${it.by === 'w' ? ' style="color:#d6336c"' : it.by === 'h' ? ' style="color:#1f4f9a"' : ''}>${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); if (!pr || !pr.promo) return ''; const v = promoValue(pr.promo, pr.row); return `<small class="promo ${v.lvl}">${v.lvl === 'hot' ? 'מבצע משתלם: ' : 'מבצע היום: '}${esc(pr.promo[1])}${v.save > 0 ? ` · חוסכים ${money(v.save)}` : ''}${pr.applied ? ' (נכלל בסכום)' : ''}</small>`; })()}${(() => { if (it.st !== 'open' || it.noSug || S.settings.sugOff || !CAT || priceOf(it)) return ''; const sg = suggestFor(it.name); return sg.length ? `<span class="sug">התכוונתם ל<a data-a="sug" data-bc="${sg[0][0]}">${esc(sg[0][1])} ${money(sg[0][2])}</a>? <a data-a="pick" class="x">משהו אחר</a> <a data-a="nosug" class="x">לא צריך</a></span>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
         <div class="ctl">${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer;display:inline-flex;align-items:center;gap:2px;padding:6px 4px;border-radius:8px;background:${pr.src === 'cat' ? '#eef6f1' : 'transparent'}">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:.75"><path d="M6 9l6 6 6-6"/></svg></span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
         ${it.st === 'open' ? `<div class="stp"><button data-a="minus" aria-label="פחות">−</button><span data-a="edit">${it.qty == null ? 1 : esc(it.unit ? qtyLabel(it) : fmtN(it.qty))}</span><button data-a="plus" aria-label="עוד">+</button></div>` : `<button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>`}<button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div></div>`;
     }
@@ -1595,6 +1598,7 @@ function catSearch(q, max, sort, loose){
 }
 // השפה של הבית: קיצורים שכותבים ברשימה → איך זה כתוב במדף (בלי אינטרנט ובלי לחכות)
 const SHORTHAND = [
+  [/חומוס\s*(ב)?(שימורים|קופס|משומר|גרגר|גרגיר)/, ['גרגרי חומוס', 'גרגירי חומוס', 'חומוס גרגרים', 'חומוס משומר'], 1],
   // [ביטוי ברשימה, מילות חיפוש במדף, לעצור כאן (לא להוסיף כללים כלליים יותר)]
   [/קר\s*(ו)?\s*חם|חם\s*(ו)?\s*קר/, ['כוסות שתיה קרה', 'כוס קר', 'כוס חם', 'כוסות שתיה חמה', 'כוסות חד פעמי'], 1],
   [/חד\s*-?\s*פעמי.*(כוס|כוסות)/, ['כוסות שתיה קרה', 'כוסות חד פעמי', 'כוס חם', 'כוס קר'], 1],
@@ -3121,6 +3125,7 @@ async function renderSettings(){
         <div class="seg" id="segCheck"><button data-v="strike" class="${s.check==='strike'?'on':''}">נשאר עם קו</button><button data-v="hide" class="${s.check==='hide'?'on':''}">נעלם לעגלה</button></div>
         <small>החלקה ימינה תמיד מעבירה לעגלה. בפנקס – מעבירים קו עם האצבע.</small></div></div>
       <div class="set-row"><div class="tx">הצעות "התכוונתם ל..."<small>למוצרים שהמערכת עוד לא מכירה במדף</small></div><label class="sw"><input type="checkbox" id="sSug" ${s.sugOff ? '' : 'checked'}><span></span></label></div>
+      <div class="set-row"><div class="tx">מי משתמש בטלפון הזה?<small>מה שמוסיפים מכאן מופיע ברשימה בצבע שלו</small></div><div class="seg" id="sMe" style="margin:0;min-width:150px"><button data-me="h" class="${myWho() === 'h' ? 'on' : ''}" style="color:#1f4f9a">אני</button><button data-me="w" class="${myWho() === 'w' ? 'on' : ''}" style="color:#d6336c">אשתי</button></div></div>
       <div class="set-row"><div class="tx">כפתור פח ליד כל מוצר<small>מחיקה בלחיצה, עם אפשרות ביטול</small></div><label class="sw"><input type="checkbox" id="sDelBtn" ${s.delBtn !== false ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><div class="tx">החלקה שמאלה מוחקת מוצר<small>עם אפשרות ביטול</small></div><label class="sw"><input type="checkbox" id="sDel" ${s.swipeDel?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">ברכות ואיחולים<small>ברכה בפתיחה, תזכורת לכבוד שבת, ואיחול שפע בסיום קנייה</small></div><label class="sw"><input type="checkbox" id="sGreet" ${s.greet !== false?'checked':''}><span></span></label></div>
@@ -3166,6 +3171,7 @@ async function renderSettings(){
   $('#segCheck').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.check = b.dataset.v; save(); renderSettings(); };
   $('#sDel').onchange = e => { S.settings.swipeDel = e.target.checked; save(); };
   $('#sDelBtn').onchange = e => { S.settings.delBtn = e.target.checked; save(); };
+  $('#sMe').onclick = e => { const b = e.target.closest('[data-me]'); if (!b) return; try { localStorage.setItem('sal_me', b.dataset.me); } catch(_) {} $('#sMe').querySelectorAll('[data-me]').forEach(x => x.classList.toggle('on', x === b)); toast(b.dataset.me === 'w' ? 'מעכשיו מה שמוסיפים מכאן – בוורוד' : 'מעכשיו מה שמוסיפים מכאן – בכחול'); };
   $('#sSug').onchange = e => { S.settings.sugOff = !e.target.checked; save(); };
   $('#sVoice').onchange = e => { S.settings.voiceAuto = e.target.checked; save(); };
   $('#sCont').onchange = e => { S.settings.voiceCont = e.target.checked; save(); };
