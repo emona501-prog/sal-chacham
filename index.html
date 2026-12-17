@@ -379,11 +379,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '5.2';
+const VERSION = '5.3';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'סריקת קבלה לא הולכת לאיבוד: כל צילום נשמר מיד, וגם אם יצאתם מהאפליקציה (למשל שיחה נכנסת) אפשר להמשיך מאיפה שעצרתם',
   'שיפורים ותיקוני באגים',
   'מוצר בשתי מילים (כמו "מלח לימון") לא מתפצל: אם לא ברור – המערכת שואלת אם זה מוצר אחד או שניים, וזוכרת את התשובה',
   'רואים מי הוסיף כל מוצר: מה שאשתך מוסיפה בוורוד ומה שאתה מוסיף בכחול (בהגדרות בוחרים מי משתמש בטלפון)',
@@ -2068,9 +2069,28 @@ async function prepReceiptImage(src){
 }
 function fileToFullURL(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
 /* ---------- מצלמה לקבלה ארוכה – צילום בקטעים ---------- */
-function multiShot(){
+// טיוטת סריקה: כל צילום נשמר מיד בגיבוי הפנימי – גם אם יוצאים מהאפליקציה (שיחה נכנסת) לא מאבדים כלום
+let rcptMode = 'arch', rcptResume = null;
+function rcptDraftSave(shots){ if (shots.length) IDB.put('kv', 'rcptDraft', JSON.stringify({shots, mode: rcptMode, t: Date.now()})); else IDB.del('kv', 'rcptDraft'); }
+function rcptDraftClear(){ IDB.del('kv', 'rcptDraft'); }
+async function rcptDraftCheck(){
+  let d = null; try { d = JSON.parse(await IDB.get('kv', 'rcptDraft') || 'null'); } catch(_) {}
+  if (!d || !d.shots || !d.shots.length) return false;
+  if (Date.now() - (d.t || 0) > 3 * 864e5){ rcptDraftClear(); return false; }
+  modal(`<h3>יש סריקת קבלה שלא הסתיימה</h3><p>נשמרו ${d.shots.length} צילומים${d.t ? ' (' + new Date(d.t).toLocaleString('he-IL', {weekday: 'long', hour: '2-digit', minute: '2-digit'}) + ')' : ''}. אפשר להמשיך מאיפה שעצרת.</p>
+    <div style="display:flex;gap:6px;overflow-x:auto;margin:8px 0">${d.shots.slice(0, 8).map(x => `<img src="${x}" style="height:70px;border-radius:6px">`).join('')}</div>
+    <div class="btns" style="flex-direction:column;gap:8px"><button class="btn big p" id="drGo">להמשיך את הסריקה</button><button class="btn" id="drDel">למחוק את הצילומים</button></div>`, sh => {
+    sh.querySelector('#drDel').onclick = () => { rcptDraftClear(); closeModal(); toast('הצילומים נמחקו'); };
+    sh.querySelector('#drGo').onclick = () => { closeModal(); rcptResume = d.shots; const m = d.mode || 'arch';
+      if (m === 'finish'){ openFinish(); setTimeout(() => { const b = $('#fScan'); if (b) b.click(); else scanReceipt(saveReceiptAsTrip); }, 350); }
+      else if (m.startsWith('att:')){ const t = S.archive.find(x => x.id === m.slice(4)); scanReceipt(t ? (r => attachReceiptToTrip(t, r)) : saveReceiptAsTrip, false, m); }
+      else scanReceipt(saveReceiptAsTrip); };
+  });
+  return true;
+}
+function multiShot(init){
   return new Promise(async resolve => {
-    const shots = []; let stream = null, autoT = null, cdT = null;
+    const shots = (init || []).slice(); let stream = null, autoT = null, cdT = null;
     const ov = document.createElement('div'); ov.className = 'cam'; ov.id = 'cam';
     ov.innerHTML = `<video playsinline autoplay muted></video><div class="camframe"></div><div class="cd" id="camCd"></div><div class="flash" id="camFlash"></div>
       <div class="camtop">מצלמים מראש הקבלה. כל צילום – קצת למטה, עם חפיפה קטנה לצילום הקודם.</div>
@@ -2084,6 +2104,7 @@ function multiShot(){
       q('#camStrip').innerHTML = shots.map((d, i) => `<div class="th"><img src="${d}"><b>${i+1}</b><button data-rm="${i}">✕</button></div>`).join('');
       q('#camDone').textContent = `סיום (${shots.length})`;
       q('#camStrip').scrollLeft = -99999;
+      rcptDraftSave(shots);
     };
     q('#camStrip').onclick = e => { const b = e.target.closest('[data-rm]'); if (b){ shots.splice(+b.dataset.rm, 1); strip(); } };
     const shoot = () => {
@@ -2104,11 +2125,12 @@ function multiShot(){
       const tick = () => { n--; q('#camCd').textContent = n > 0 ? n : ''; if (n <= 0){ shoot(); n = 4; } };
       q('#camCd').textContent = 3; n = 4; cdT = setInterval(tick, 1000); autoT = cdT;
     };
-    q('#camX').onclick = () => finish([]);
+    q('#camX').onclick = () => { if (shots.length && !confirm(`לבטל ולמחוק את ${shots.length} הצילומים?`)) return; rcptDraftClear(); finish([]); };
     q('#camDone').onclick = () => finish(shots);
     q('#camGal').onclick = async () => {
       const fs = await pickImages(); for (const f of fs){ try { shots.push(await fileToFullURL(f)); } catch(_){} } strip();
     };
+    if (shots.length) strip();
     try {
       stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}, audio: false});
       v.srcObject = stream;
@@ -2157,8 +2179,10 @@ function normalizeReceipt(r){
   return r;
 }
 
-async function scanReceipt(done, fromFinish){
-  const shots = await multiShot();
+async function scanReceipt(done, fromFinish, mode){
+  rcptMode = mode || (fromFinish ? 'finish' : 'arch');
+  const init = rcptResume; rcptResume = null;
+  const shots = await multiShot(init);
   if (!shots.length){ if (fromFinish) openFinish(); return; }
   readShots(shots, done, fromFinish);
 }
@@ -2269,7 +2293,7 @@ function reviewReceipt(r, done, fromFinish){
     });
     sh.querySelector('#rAdd').onclick = () => { sync(); r.items.push({name:'', qty:1, price:null, barcode:'', discount:0}); sh.querySelector('#rRows').innerHTML = rows(); };
     sh.querySelector('#rSave').onclick = () => {
-      sync();
+      sync(); rcptDraftClear();
       r.items = r.items.filter(i => i.price != null || norm(i.name)).map(i => {
         const name = norm(i.name) || (i.barcode ? 'מוצר ' + i.barcode : 'מוצר לא מזוהה');
         const q = i.qty || 1;
@@ -2673,7 +2697,7 @@ async function openReceipt(t){
         if (navigator.canShare && navigator.canShare({files})) await navigator.share({files, title: 'קבלה'}); else { const a = document.createElement('a'); a.href = imgs[0]; a.download = files[0].name; a.click(); } } catch(e) {}
     };
     sh.querySelector('#roFix').onclick = () => { closeModal(); const card = document.querySelector(`.trip[data-tid="${t.id}"]`); fixTrip(t); };
-    sh.querySelector('#roRe').onclick = () => { closeModal(); scanReceipt(r => attachReceiptToTrip(t, r)); };
+    sh.querySelector('#roRe').onclick = () => { closeModal(); scanReceipt(r => attachReceiptToTrip(t, r), false, 'att:' + t.id); };
   });
 }
 function fixTrip(t){
@@ -2721,7 +2745,7 @@ $('#archBody').addEventListener('click', e => {
   const a = b.dataset.ta;
   if (a === 'del'){ if (confirm('למחוק את הקנייה הזאת מהארכיון?' + (synced() ? '\nהיא תימחק גם בשאר המכשירים בחשבון המשותף.' : ''))){ preSnap(); delRcptImgs(t); S.archive = S.archive.filter(x => x !== t); rebuildPx(); save(); renderAll(); } }
   if (a === 'again'){ addItems(t.items.map(i => ({name: i.name, qty: i.qty, unit: i.unit, cat: i.cat})), {noAsk: true}); switchView('list'); }
-  if (a === 'rcp') scanReceipt(r => attachReceiptToTrip(t, r));
+  if (a === 'rcp') scanReceipt(r => attachReceiptToTrip(t, r), false, 'att:' + t.id);
   if (a === 'view'){ openReceipt(t); return; }
   if (a === 'fix'){ fixTrip(t); return; }
 
@@ -3874,6 +3898,7 @@ setInterval(() => { if (updReady && !busyNow() && !document.hidden) applyUpdate(
   for (const [k, v] of await IDB.all('img')) if (!String(k).startsWith('rcpt:')) imgCache[k] = v;
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(_) {}
   renderAll(); saveIDB();
+  setTimeout(() => { if (!$('#ov')) rcptDraftCheck(); }, 1500);
   const hadData = S.list.length || S.archive.length;
   if (S.seenVersion !== VERSION){
     S.seenVersion = VERSION; save();
