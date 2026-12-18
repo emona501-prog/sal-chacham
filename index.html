@@ -379,11 +379,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '5.9';
+const VERSION = '6.0';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'קריאה מדויקת לקבלות ארוכות: הקבלה השלמה נשלחת למודל החזק של גוגל (אפשר לכבות בהגדרות)',
   'קבלה ארוכה: מצלמים בקטעים, גם לא מדויק – המערכת קוראת כל קטע לחוד ולא סופרת פעמיים מוצר שמופיע בשני צילומים',
   'שיפורים ותיקוני באגים',
   'סריקת קבלה לא הולכת לאיבוד: כל צילום נשמר מיד, וגם אם יצאתם מהאפליקציה (למשל שיחה נכנסת) אפשר להמשיך מאיפה שעצרתם',
@@ -1844,12 +1845,12 @@ async function gemini(prompt, images, opts){
   const k = aiKey(); if (!k) throw new Error('nokey');
   opts = opts || {}; const ac = new AbortController(), tmo = setTimeout(() => ac.abort(), opts.timeout || 150000);
   if (opts.signal){ if (opts.signal.aborted) ac.abort(); else opts.signal.addEventListener('abort', () => ac.abort()); }
-  try { return await geminiRun(k, prompt, images, ac.signal); }
+  try { return await geminiRun(k, prompt, images, ac.signal, opts.model); }
   catch(e){ if (ac.signal.aborted || e.name === 'AbortError') throw new Error(opts.signal && opts.signal.aborted ? 'cancel' : 'timeout'); throw e; }
   finally { clearTimeout(tmo); }
 }
-async function geminiRun(k, prompt, images, signal){
-  let m = S.settings.aiModel || 'gemini-3.5-flash';
+async function geminiRun(k, prompt, images, signal, forceModel){
+  let m = forceModel || S.settings.aiModel || 'gemini-3.5-flash';
   const parts = [{text: prompt}];
   for (const dataURL of [].concat(images)){
     const [meta, b64] = dataURL.split(',');
@@ -1864,14 +1865,14 @@ async function geminiRun(k, prompt, images, signal){
   const busy = () => r.status === 503 || r.status === 429 || r.status === 500 || /high demand|overloaded|unavailable|try again/i.test((j.error && j.error.message) || '');
   if (!r.ok && busy()){
     await new Promise(z => setTimeout(z, 2500)); r = await call(m); j = await r.json().catch(() => ({}));
-    if (!r.ok && busy() && m !== 'gemini-3.5-flash-lite'){ r = await call('gemini-3.5-flash-lite'); j = await r.json().catch(() => ({})); }
+    if (!r.ok && busy() && m !== 'gemini-3.5-flash-lite' && !forceModel){ r = await call('gemini-3.5-flash-lite'); j = await r.json().catch(() => ({})); }
   }
   if (!r.ok){
     // גוגל החליפה מודל – עוברים אוטומטית למודל שהיא ממליצה עליו
     const msg = (j.error && j.error.message) || '';
     const sug = (msg.match(/use (?:models\/)?(gemini-[\w.\-]+)/i) || [])[1];
     const alt = sug || (r.status === 404 || r.status === 403 || /no longer|not found|deprecated|not available|permission/i.test(msg) ? (m === 'gemini-3.5-flash-lite' ? null : 'gemini-3.5-flash-lite') : null);
-    if (alt && alt !== m){ m = alt; r = await call(m); j = await r.json().catch(() => ({})); if (r.ok){ S.settings.aiModel = m; save(); } }
+    if (alt && alt !== m && !forceModel){ m = alt; r = await call(m); j = await r.json().catch(() => ({})); if (r.ok && !forceModel){ S.settings.aiModel = m; save(); } }
   }
   if (!r.ok) throw new Error((j.error && j.error.message) || ('שגיאה ' + r.status));
   const t = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
@@ -2062,7 +2063,7 @@ const LIST_PROMPT = `בתמונה רשימת קניות (כנראה בכתב י�
 
 /* ---------- הכנת תמונת קבלה: חיתוך הקבלה מהרקע וחלוקה לחלקים חדים ---------- */
 function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
-async function prepReceiptImage(src, tall){
+async function prepReceiptImage(src, tall, whole){
   const img = await loadImg(src);
   const W = img.naturalWidth, H = img.naturalHeight;
   // מפת בהירות מוקטנת למציאת הנייר הלבן
@@ -2082,12 +2083,12 @@ async function prepReceiptImage(src, tall){
   if (cw < W * 0.12 || ch < H * 0.2 || (cw > W * 0.95 && ch > H * 0.95)){ cx = 0; cy = 0; cw = W; ch = H; }
   else { const px = cw * 0.04, py = ch * 0.01; cx = Math.max(0, cx - px); cy = Math.max(0, cy - py); cw = Math.min(W - cx, cw + 2 * px); ch = Math.min(H - cy, ch + 2 * py); }
   // חלוקה לחלקים: כל חלק בגובה ~1.5 מהרוחב, עם חפיפה
-  const segH = Math.max(cw * (tall ? 2.8 : 1.5), 400), ov = segH * 0.15, out = []; // כמה צילומים = כל צילום כבר קטע, לא מפצלים עוד (פחות גבולות = פחות טעויות)
+  const segH = whole ? ch + 1 : Math.max(cw * (tall ? 2.8 : 1.5), 400), ov = segH * 0.15, out = []; // כמה צילומים = כל צילום כבר קטע, לא מפצלים עוד (פחות גבולות = פחות טעויות)
   const n = ch <= segH * 1.15 ? 1 : Math.ceil((ch - ov) / (segH - ov));
   const step = n > 1 ? (ch - segH) / (n - 1) : 0;
   for (let i = 0; i < n; i++){
     const sy = cy + i * step, hh = n > 1 ? segH : ch;
-    const sc = Math.min(2.5, (tall ? 2400 : 1800) / Math.max(cw, hh));
+    const sc = Math.min(2.5, whole ? Math.min(3072 / hh, 1400 / cw) : (tall ? 2400 : 1800) / Math.max(cw, hh));
     const c = document.createElement('canvas'); c.width = Math.round(cw * sc); c.height = Math.round(hh * sc);
     const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, cx, sy, cw, hh, 0, 0, c.width, c.height);
     out.push(c.toDataURL('image/jpeg', 0.9));
@@ -2229,12 +2230,24 @@ async function geminiBySegments(shots, signal){
     items: res.flatMap((g, i) => ((g && g.items) || []).map(it => Object.assign({}, it, {part: i + 1}))),
     lines: res.flatMap((g, i) => ((g && g.lines) || []).map(l => ({part: i + 1, text: typeof l === 'string' ? l : (l && l.text) || ''})))};
 }
+// קריאה מדויקת: התמונות השלמות (בלי פיצול) למודל החזק של גוגל – לקבלות ארוכות
+const PRO_MODELS = ['gemini-3.5-pro', 'gemini-3-pro-preview', 'gemini-2.5-pro'];
+async function readPrecise(orig, signal){
+  const imgs = []; for (const sh of orig){ try { imgs.push(...await prepReceiptImage(sh, false, true)); } catch(_) { imgs.push(sh); } }
+  let last;
+  for (const m of (S.settings.proModel ? [S.settings.proModel] : []).concat(PRO_MODELS.filter(x => x !== S.settings.proModel))){
+    try { const g = await gemini(RECEIPT_PROMPT, imgs, {signal, timeout: 200000, model: m}); S.settings.proModel = m; return g; }
+    catch(e){ last = e; if (e.message === 'cancel' || e.message === 'timeout') throw e; if (!/not found|404|not supported|no longer|deprecated|permission|unknown/i.test(e.message || '')) throw e; }
+  }
+  throw last || new Error('pro');
+}
 async function readShots(shots, done, fromFinish){
+  const orig = shots.orig || shots.slice();
   if (!shots.prepared){
     modal(`<h3>מכין את הצילומים...</h3><div class="prog"><div style="width:20%"></div></div>`);
     const out = [];
     for (const sh of shots){ try { out.push(...await prepReceiptImage(sh, shots.length > 1)); } catch(_) { out.push(sh); } }
-    out.prepared = true; shots = out;
+    out.prepared = true; out.orig = orig; shots = out;
   }
   modal(`<h3>קורא את הקבלה...</h3><p id="scMsg">${aiKey() ? 'זיהוי חכם של ' + shots.length + ' צילומים' : 'זיהוי טקסט במכשיר – ' + shots.length + ' צילומים (בפעם הראשונה לוקח יותר זמן)'}</p><div class="prog"><div id="scBar"></div></div><p id="scTime" style="font-size:13.5px;color:#6a7a8c;margin:8px 0 0"></p><div class="btns"><button class="btn" id="scCancel">ביטול (הצילומים נשמרים)</button></div>`);
   const rdAC = new AbortController(), rdT0 = Date.now();
@@ -2247,7 +2260,13 @@ async function readShots(shots, done, fromFinish){
     if (aiKey()){
       $('#scBar').style.width = '55%';
       // קבלה ארוכה: כל קטע נשלח בנפרד (3 במקביל) – מהיר יותר ולא נתקע; את החפיפות מאחדים אחר כך
-      const g = shots.length >= 4 ? await geminiBySegments(shots, rdAC.signal) : await gemini(RECEIPT_PROMPT, shots, {signal: rdAC.signal, timeout: 150000});
+      let g = null;
+      if (shots.length >= 4 && S.settings.rcptPrecise !== false){
+        const m = $('#scMsg'); if (m) m.textContent = 'קריאה מדויקת של קבלה ארוכה (עד 2–3 דקות)...';
+        try { g = await readPrecise(orig, rdAC.signal); }
+        catch(e){ if (e.message === 'cancel') throw e; toast('הקריאה המדויקת לא הצליחה – עובר לקריאה בקטעים'); }
+      }
+      if (!g) g = shots.length >= 4 ? await geminiBySegments(shots, rdAC.signal) : await gemini(RECEIPT_PROMPT, shots, {signal: rdAC.signal, timeout: 150000});
       // דרך א: הפריטים כפי שהבינה המלאכותית סידרה אותם
       const A = JSON.parse(JSON.stringify(g)); A.aiRead = true;
       if (shots.length > 1 && (A.items || []).some(i => i.part)){
@@ -3237,6 +3256,7 @@ async function renderSettings(){
         <small>החלקה ימינה תמיד מעבירה לעגלה. בפנקס – מעבירים קו עם האצבע.</small></div></div>
       <div class="set-row"><div class="tx">הצעות "התכוונתם ל..."<small>למוצרים שהמערכת עוד לא מכירה במדף</small></div><label class="sw"><input type="checkbox" id="sSug" ${s.sugOff ? '' : 'checked'}><span></span></label></div>
       <div class="set-row"><div class="tx">מי משתמש בטלפון הזה?<small>מה שמוסיפים מכאן מופיע ברשימה בצבע שלו</small></div><div class="seg" id="sMe" style="margin:0;min-width:150px"><button data-me="h" class="${myWho() === 'h' ? 'on' : ''}" style="color:#1f4f9a">אני</button><button data-me="w" class="${myWho() === 'w' ? 'on' : ''}" style="color:#d6336c">אשתי</button></div></div>
+      <div class="set-row"><div class="tx">קריאה מדויקת לקבלות ארוכות<small>שולח את הקבלה השלמה למודל החזק של גוגל – לוקח יותר זמן, מדויק יותר</small></div><label class="sw"><input type="checkbox" id="sPrecise" ${s.rcptPrecise !== false ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><div class="tx">כפתור פח ליד כל מוצר<small>מחיקה בלחיצה, עם אפשרות ביטול</small></div><label class="sw"><input type="checkbox" id="sDelBtn" ${s.delBtn !== false ? 'checked' : ''}><span></span></label></div>
       <div class="set-row"><div class="tx">החלקה שמאלה מוחקת מוצר<small>עם אפשרות ביטול</small></div><label class="sw"><input type="checkbox" id="sDel" ${s.swipeDel?'checked':''}><span></span></label></div>
       <div class="set-row"><div class="tx">ברכות ואיחולים<small>ברכה בפתיחה, תזכורת לכבוד שבת, ואיחול שפע בסיום קנייה</small></div><label class="sw"><input type="checkbox" id="sGreet" ${s.greet !== false?'checked':''}><span></span></label></div>
@@ -3282,6 +3302,7 @@ async function renderSettings(){
   $('#segCheck').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.settings.check = b.dataset.v; save(); renderSettings(); };
   $('#sDel').onchange = e => { S.settings.swipeDel = e.target.checked; save(); };
   $('#sDelBtn').onchange = e => { S.settings.delBtn = e.target.checked; save(); };
+  $('#sPrecise').onchange = e => { S.settings.rcptPrecise = e.target.checked; save(); };
   $('#sMe').onclick = e => { const b = e.target.closest('[data-me]'); if (!b) return; try { localStorage.setItem('sal_me', b.dataset.me); } catch(_) {} $('#sMe').querySelectorAll('[data-me]').forEach(x => x.classList.toggle('on', x === b)); toast(b.dataset.me === 'w' ? 'מעכשיו מה שמוסיפים מכאן – בוורוד' : 'מעכשיו מה שמוסיפים מכאן – בכחול'); };
   $('#sSug').onchange = e => { S.settings.sugOff = !e.target.checked; save(); };
   $('#sVoice').onchange = e => { S.settings.voiceAuto = e.target.checked; save(); };
