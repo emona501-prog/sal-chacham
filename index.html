@@ -379,7 +379,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '5.7';
+const VERSION = '5.8';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -2005,37 +2005,36 @@ function parseReceiptText(txt, bcMap){
   return res;
 }
 function mergeSegments(parts){
-  // מאחד כמה צילומים של אותה קבלה ומוריד שורות כפולות באזור החפיפה – גם כשהחפיפה גדולה, לא מדויקת, או שקטע שלם כבר נקרא
-  const res = {store:'', date:null, total:null, items:[], savings:null};
-  const nk = n => norm(String(n || '')).replace(/[^א-תa-z0-9]/gi, '').slice(0, 5);
-  const same = (a, b) => {
-    const ba = String(a.barcode || ''), bb = String(b.barcode || '');
-    const px = Math.abs((+a.price || 0) - (+b.price || 0)) < 0.02;
-    if (ba.length >= 5 && bb.length >= 5) return ba === bb && (px || nk(a.name) === nk(b.name));
-    return px && (nk(a.name) === nk(b.name) || !nk(a.name) || !nk(b.name));
-  };
+  // מאחד צילומים של אותה קבלה בלי כפילויות – לא משנה כמה הם חופפים ובאיזה סדר צולמו:
+  // כל מוצר מזוהה לפי הברקוד שלו (או שם+מחיר), ומספר ההופעות שלו = המקסימום שנראה בצילום אחד
+  const res = {store:'', date:null, total:null, items:[], savings:null, dupRemoved: 0};
+  const nk = n => norm(String(n || '')).replace(/[^א-תa-z0-9]/gi, '').slice(0, 6);
+  const keyOf = it => { const b = String(it.barcode || '').replace(/\D/g, ''); return b.length >= 3 ? 'b' + b + (b.length < 6 ? '|' + Math.round((+it.price || 0) * 100) : '') : 'n' + nk(it.name) + '|' + Math.round((+it.price || 0) * 100); };
+  const order = [], best = new Map(); let raw = 0;
   for (const p of parts){
     res.store = res.store || p.store; res.date = res.date || p.date; if (p.total) res.total = p.total; if (p.savings) res.savings = p.savings;
-    const items = (p.items || []).slice(), W = 40, tail = res.items.slice(-W);
-    let best = {score: 0, skip: 0};
-    if (tail.length && items.length){
-      for (let b = 0; b <= Math.min(2, items.length - 1); b++){          // הקטע החדש עשוי להתחיל בשורה חתוכה
-        for (let a = 0; a < tail.length; a++){
-          let m = 0, n = 0, t = 0;
-          while (a + t < tail.length && b + t < items.length){ n++; if (same(tail[a + t], items[b + t])) m++; t++; }
-          if (m >= 2 && m >= n * 0.6 && m > best.score) best = {score: m, skip: b + t};
-          else if (m === 1 && n === 1 && a === tail.length - 1 && best.score < 1) best = {score: 1, skip: b + 1};
-        }
+    // שורת הנחה שנקראה כמוצר נפרד (מחיר שלילי, בלי ברקוד ארוך) – מצרפים למוצר שלפניה באותו צילום
+    const its = [];
+    for (const it of (p.items || [])){ const pr = +it.price || 0;
+      if (pr < 0 && its.length && String(it.barcode || '').replace(/\D/g, '').length < 6){ const pv = its[its.length - 1]; pv.discount = Math.round(((+pv.discount || 0) + pr) * 100) / 100; continue; }
+      if (pr === 0 && !(+it.discount)) continue; its.push(Object.assign({}, it)); }
+    raw += its.length;
+    const cnt = new Map();
+    for (const it of its){ const k = keyOf(it); const arr = cnt.get(k) || []; arr.push(it); cnt.set(k, arr); }
+    for (let [k, arr] of cnt){
+      if (!best.has(k)){ // ברקוד שנקרא עם ספרה שונה, או שם בכתיב קצת אחר – אותו מוצר אם המחיר זהה
+        const it = arr[0], pr = Math.round((+it.price || 0) * 100), bc = String(it.barcode || '').replace(/\D/g, '');
+        const near = order.find(o => { const x = best.get(o)[0]; if (Math.round((+x.price || 0) * 100) !== pr) return false;
+          const xb = String(x.barcode || '').replace(/\D/g, '');
+          if (bc.length >= 8 && xb.length === bc.length){ let d = 0; for (let q = 0; q < bc.length; q++) if (bc[q] !== xb[q]) d++; return d <= 2; }
+          if (bc.length >= 8 && xb.length >= 8) return false;
+          return nk(x.name) && nk(x.name) === nk(it.name); });
+        if (near) k = near;
       }
-    }
-    res.items.push(...items.slice(best.skip));
+      const b = best.get(k); if (!b){ best.set(k, arr); order.push(k); } else if (arr.length > b.length) best.set(k, arr); }
   }
-  // שורת הנחה שנקראה כמוצר נפרד (מחיר שלילי) – מצרפים למוצר שלפניה
-  const out = [];
-  for (const it of res.items){ const pr = +it.price || 0;
-    if (pr < 0 && out.length){ const prev = out[out.length - 1]; prev.discount = Math.round(((+prev.discount || 0) + pr) * 100) / 100; continue; }
-    if (pr === 0 && !(+it.discount)) continue; out.push(it); }
-  res.items = out;
+  for (const k of order) res.items.push(...best.get(k));
+  res.dupRemoved = raw - res.items.length;
   return res;
 }
 
@@ -2214,7 +2213,7 @@ async function scanReceipt(done, fromFinish, mode){
   if (!shots.length){ if (fromFinish) openFinish(); return; }
   readShots(shots, done, fromFinish);
 }
-const SEG_NOTE = `שים לב: נשלחת תמונה אחת בלבד – קטע אחד מתוך קבלה ארוכה. ייתכן שאין בה כותרת, תאריך או "לתשלום", ושהשורה הראשונה או האחרונה חתוכה. החזר רק את השורות שרואים בקטע הזה (part=1). אל תנסה להתאים את סכום הקטע ל-total – החזר total רק אם שורת "לתשלום" מופיעה בקטע. כדי לחסוך זמן – החזר "lines" כמערך ריק [], רק את items.\n\n`;
+const SEG_NOTE = `שים לב: נשלחת תמונה אחת בלבד – קטע אחד מתוך קבלה ארוכה. ייתכן שאין בה כותרת, תאריך או "לתשלום", ושהשורה הראשונה או האחרונה חתוכה. החזר רק את השורות שרואים בקטע הזה (part=1). אל תנסה להתאים את סכום הקטע ל-total. אם בקטע מופיעה שורת "לתשלום" או "סכום עסקה" – החזר את הסכום שלה ב-total, ואם מופיע תאריך (למשל 16/12/26) – החזר אותו ב-date. אחרת total ו-date = null. כדי לחסוך זמן – החזר "lines" כמערך ריק [], רק את items.\n\n`;
 async function geminiBySegments(shots, signal){
   const res = new Array(shots.length); let next = 0, doneN = 0;
   const one = async i => { for (let a = 0; a < 2; a++){ try { return await gemini(SEG_NOTE + RECEIPT_PROMPT, [shots[i]], {signal, timeout: 100000}); } catch(e){ if (e.message === 'cancel' || a === 1) throw e; } } };
