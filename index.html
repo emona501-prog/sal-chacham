@@ -379,7 +379,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '5.4';
+const VERSION = '5.5';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -2194,6 +2194,20 @@ async function scanReceipt(done, fromFinish, mode){
   if (!shots.length){ if (fromFinish) openFinish(); return; }
   readShots(shots, done, fromFinish);
 }
+const SEG_NOTE = `שים לב: נשלחת תמונה אחת בלבד – קטע אחד מתוך קבלה ארוכה. ייתכן שאין בה כותרת, תאריך או "לתשלום", ושהשורה הראשונה או האחרונה חתוכה. החזר רק את השורות שרואים בקטע הזה (part=1). אל תנסה להתאים את סכום הקטע ל-total – החזר total רק אם שורת "לתשלום" מופיעה בקטע.\n\n`;
+async function geminiBySegments(shots, signal){
+  const res = new Array(shots.length); let next = 0, doneN = 0;
+  const one = async i => { for (let a = 0; a < 2; a++){ try { return await gemini(SEG_NOTE + RECEIPT_PROMPT, [shots[i]], {signal, timeout: 100000}); } catch(e){ if (e.message === 'cancel' || a === 1) throw e; } } };
+  const worker = async () => { while (next < shots.length){ const i = next++; res[i] = await one(i); doneN++;
+    const b = $('#scBar'); if (b) b.style.width = Math.round(20 + doneN / shots.length * 70) + '%';
+    const m = $('#scMsg'); if (m) m.textContent = `זיהוי חכם – קטע ${doneN} מתוך ${shots.length}`; } };
+  await Promise.all([worker(), worker(), worker()]);
+  const pick = f => { for (const g of res) if (g && g[f] != null && g[f] !== '') return g[f]; return null; };
+  const last = f => { for (let i = res.length - 1; i >= 0; i--) if (res[i] && res[i][f] != null) return res[i][f]; return null; };
+  return {store: pick('store'), branch: pick('branch'), date: pick('date'), total: last('total'), pay: last('pay'), card4: last('card4'), savings: last('savings'),
+    items: res.flatMap((g, i) => ((g && g.items) || []).map(it => Object.assign({}, it, {part: i + 1}))),
+    lines: res.flatMap((g, i) => ((g && g.lines) || []).map(l => ({part: i + 1, text: typeof l === 'string' ? l : (l && l.text) || ''})))};
+}
 async function readShots(shots, done, fromFinish){
   if (!shots.prepared){
     modal(`<h3>מכין את הצילומים...</h3><div class="prog"><div style="width:20%"></div></div>`);
@@ -2211,7 +2225,8 @@ async function readShots(shots, done, fromFinish){
     let r;
     if (aiKey()){
       $('#scBar').style.width = '55%';
-      const g = await gemini(RECEIPT_PROMPT, shots, {signal: rdAC.signal, timeout: 150000});
+      // קבלה ארוכה: כל קטע נשלח בנפרד (3 במקביל) – מהיר יותר ולא נתקע; את החפיפות מאחדים אחר כך
+      const g = shots.length >= 4 ? await geminiBySegments(shots, rdAC.signal) : await gemini(RECEIPT_PROMPT, shots, {signal: rdAC.signal, timeout: 150000});
       // דרך א: הפריטים כפי שהבינה המלאכותית סידרה אותם
       const A = JSON.parse(JSON.stringify(g)); A.aiRead = true;
       if (shots.length > 1 && (A.items || []).some(i => i.part)){
