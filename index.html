@@ -379,7 +379,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '6.0';
+const VERSION = '6.1';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -2264,7 +2264,7 @@ async function readShots(shots, done, fromFinish){
       if (shots.length >= 4 && S.settings.rcptPrecise !== false){
         const m = $('#scMsg'); if (m) m.textContent = 'קריאה מדויקת של קבלה ארוכה (עד 2–3 דקות)...';
         try { g = await readPrecise(orig, rdAC.signal); }
-        catch(e){ if (e.message === 'cancel') throw e; toast('הקריאה המדויקת לא הצליחה – עובר לקריאה בקטעים'); }
+        catch(e){ if (e.message === 'cancel' || /quota|exceeded|rate limit|resource.?exhausted/i.test(e.message || '')) throw e; toast('הקריאה המדויקת לא הצליחה – עובר לקריאה בקטעים'); }
       }
       if (!g) g = shots.length >= 4 ? await geminiBySegments(shots, rdAC.signal) : await gemini(RECEIPT_PROMPT, shots, {signal: rdAC.signal, timeout: 150000});
       // דרך א: הפריטים כפי שהבינה המלאכותית סידרה אותם
@@ -2302,9 +2302,9 @@ async function readShots(shots, done, fromFinish){
   } catch(e) {
     clearInterval(rdTick); closeModal();
     if (e.message === 'cancel'){ toast('הסריקה בוטלה – הצילומים שמורים, אפשר להמשיך אחר כך'); if (fromFinish) openFinish(); return; }
-    const busy = /high demand|overloaded|unavailable|try again|quota|rate/i.test(e.message || '');
+    const quota = /quota|exceeded|resource.?exhausted|rate limit/i.test(e.message || ''), busy = !quota && /high demand|overloaded|unavailable|try again|rate/i.test(e.message || '');
     modal(`<h3>לא הצלחתי לקרוא את הקבלה</h3>
-      <p>${e.message === 'timeout' ? 'הקריאה לקחה יותר מדי זמן (אולי האינטרנט איטי או שהטלפון נכבה באמצע). הצילומים שמורים – אפשר לנסות שוב.' : busy ? 'השרת של גוגל עמוס כרגע. זה זמני – אפשר לנסות שוב בעוד דקה, עם אותם צילומים.' : esc(e.message === 'nokey' ? '' : e.message || '')}</p>
+      <p>${quota ? 'נגמרה המכסה היומית של מפתח הג\'מיני החינמי (הרבה ניסיונות הלילה). היא מתחדשת מעצמה בתוך יממה – הצילומים שמורים, אפשר לנסות שוב מחר.' : e.message === 'timeout' ? 'הקריאה לקחה יותר מדי זמן (אולי האינטרנט איטי או שהטלפון נכבה באמצע). הצילומים שמורים – אפשר לנסות שוב.' : busy ? 'השרת של גוגל עמוס כרגע. זה זמני – אפשר לנסות שוב בעוד דקה, עם אותם צילומים.' : esc(e.message === 'nokey' ? '' : e.message || '')}</p>
       ${!aiKey() ? '<div class="tip">לזיהוי מדויק של קבלות מומלץ להוסיף בהגדרות <b>מפתח Gemini</b> (חינמי).</div>' : ''}
       <div class="btns"><button class="btn" data-close>סגירה</button><button class="btn p" id="scRetry">לנסות שוב</button></div>`, sh => {
       sh.querySelector('#scRetry').onclick = () => { closeModal(); readShots(shots, done, fromFinish); };
