@@ -379,11 +379,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '5.5';
+const VERSION = '5.6';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'קבלה ארוכה: מצלמים בקטעים, גם לא מדויק – המערכת קוראת כל קטע לחוד ולא סופרת פעמיים מוצר שמופיע בשני צילומים',
   'שיפורים ותיקוני באגים',
   'סריקת קבלה לא הולכת לאיבוד: כל צילום נשמר מיד, וגם אם יצאתם מהאפליקציה (למשל שיחה נכנסת) אפשר להמשיך מאיפה שעצרתם',
   'שיפורים ותיקוני באגים',
@@ -2194,7 +2195,7 @@ async function scanReceipt(done, fromFinish, mode){
   if (!shots.length){ if (fromFinish) openFinish(); return; }
   readShots(shots, done, fromFinish);
 }
-const SEG_NOTE = `שים לב: נשלחת תמונה אחת בלבד – קטע אחד מתוך קבלה ארוכה. ייתכן שאין בה כותרת, תאריך או "לתשלום", ושהשורה הראשונה או האחרונה חתוכה. החזר רק את השורות שרואים בקטע הזה (part=1). אל תנסה להתאים את סכום הקטע ל-total – החזר total רק אם שורת "לתשלום" מופיעה בקטע.\n\n`;
+const SEG_NOTE = `שים לב: נשלחת תמונה אחת בלבד – קטע אחד מתוך קבלה ארוכה. ייתכן שאין בה כותרת, תאריך או "לתשלום", ושהשורה הראשונה או האחרונה חתוכה. החזר רק את השורות שרואים בקטע הזה (part=1). אל תנסה להתאים את סכום הקטע ל-total – החזר total רק אם שורת "לתשלום" מופיעה בקטע. כדי לחסוך זמן – החזר "lines" כמערך ריק [], רק את items.\n\n`;
 async function geminiBySegments(shots, signal){
   const res = new Array(shots.length); let next = 0, doneN = 0;
   const one = async i => { for (let a = 0; a < 2; a++){ try { return await gemini(SEG_NOTE + RECEIPT_PROMPT, [shots[i]], {signal, timeout: 100000}); } catch(e){ if (e.message === 'cancel' || a === 1) throw e; } } };
