@@ -140,6 +140,13 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 #v-prod .prow.hold{background:#e3f1e9}
 .padd{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:#e6f2ec;color:#2f7d5b;font-size:24px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;margin-inline-start:8px}
 .padd.in{background:#2f7d5b;color:#fff}
+.fixbar{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:#e6f2ec;color:#1f5c42;border-radius:12px;padding:10px 14px;margin:10px 0 2px;font:inherit;font-size:14.5px;font-weight:700}
+.fixbar small{font-weight:400;color:#5b6b63;font-size:13px}
+.ptag.fx{background:#e6f2ec;color:#1f5c42}
+.nm .fxt{display:inline-block;font-size:11px;font-weight:700;color:#1f5c42;background:#e6f2ec;border-radius:6px;padding:0 6px;margin-inline-start:6px;vertical-align:middle}
+.fxrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #eef2ef}
+.fxrow .tx{flex:1;min-width:0;font-weight:600}
+.fxrow .tx small{display:block;font-weight:400;color:#7a8a82;font-size:12.5px}
 .phint{margin:0 4px 8px;font-size:13.5px;color:#6b7d74}
 #toast button{background:none;border:0;color:#ffd166;font:inherit;font-weight:800;padding:0}
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -384,11 +391,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '6.3';
+const VERSION = '6.4';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מוצרים קבועים: בוחרים מוצרים שתמיד צריך – והם נכנסים לבד לכל רשימת קניות חדשה. אפשר להוריד מוצר מקנייה אחת, והוא יחזור ברשימה הבאה',
   'מוסיפים לרשימה ישר מלשונית "מוצרים": לחיצה ארוכה על מוצר, או נגיעה ב־+ שלידו',
   'קריאה מדויקת לקבלות ארוכות: הקבלה השלמה נשלחת למודל החזק של גוגל (אפשר לכבות בהגדרות)',
   'קבלה ארוכה: מצלמים בקטעים, גם לא מדויק – המערכת קוראת כל קטע לחוד ולא סופרת פעמיים מוצר שמופיע בשני צילומים',
@@ -1085,6 +1093,60 @@ function addItems(parsed, opts){
   else if (ask.length) askFresh(ask);
   return n;
 }
+/* ---------- מוצרים קבועים: נכנסים לבד לכל רשימה חדשה ---------- */
+// הסימון נשמר על המוצר במאגר (L.fix) – כך הוא מסתנכרן לשני הטלפונים
+function fixedKeys(){ return Object.keys(S.learn).filter(k => S.learn[k].fix).sort((a, b) => S.learn[a].name.localeCompare(S.learn[b].name, 'he')); }
+function isFix(name){ const L = S.learn[key(name)]; return !!(L && L.fix); }
+function fixInList(k){ const L = S.learn[k]; return S.list.some(i => i.st === 'open' && key(i.name) === k) || !!findSimilar(L.name); }
+function seedFixed(only){ // מכניס לרשימה את הקבועים שעוד לא נמצאים בה
+  let n = 0;
+  for (const k of only || fixedKeys()){
+    const L = S.learn[k]; if (!L || !L.fix || fixInList(k)) continue;
+    S.list.push({id: uid(), name: L.name, qty: L.fixQty ?? null, unit: L.fixUnit || '', cat: S.catOv[k] || L.cat || categorize(L.name), st: 'open', t: Date.now() + n, by: myWho()}); n++;
+  }
+  return n;
+}
+function setFix(name, on, qty, unit){
+  const k = key(name); if (!k) return;
+  if (on){ const L = learnObj(name, S.catOv[k]); L.fix = true; if (qty != null){ L.fixQty = qty; L.fixUnit = unit || ''; } seedFixed([k]); }
+  else { const L = S.learn[k]; if (L){ delete L.fix; delete L.fixQty; delete L.fixUnit; } }
+}
+function openFixed(){
+  modal(`<h3>המוצרים הקבועים</h3>
+    <p>כל מוצר שכאן נכנס לבד לכל רשימת קניות חדשה. מחקתם אותו מהרשימה? הוא יורד רק מהקנייה הזאת, ויחזור ברשימה הבאה.</p>
+    <div style="display:flex;gap:8px"><input class="in" id="fxInp" placeholder="למשל: 3 חלב, לחם, ביצים" enterkeyhint="done" style="flex:1"><button class="btn p" id="fxAdd" style="flex:none">הוספה</button></div>
+    <div id="fxSug"></div><div id="fxList" style="margin-top:8px"></div>
+    <div class="btns"><button class="btn" id="fxAll" style="display:none"></button><button class="btn p" data-close>סיום</button></div>`, sh => {
+    const inp = sh.querySelector('#fxInp');
+    const draw = () => {
+      const ks = fixedKeys(), miss = ks.filter(k => !fixInList(k));
+      sh.querySelector('#fxList').innerHTML = ks.length ? ks.map(k => { const L = S.learn[k]; return `<div class="fxrow" data-k="${esc(k)}"><div class="tx">${esc(L.name)}${fixInList(k) ? '' : '<small>לא בקנייה הזאת</small>'}</div>
+        <div class="stp"><button data-x="minus" aria-label="פחות">−</button><span>${L.fixQty == null ? 1 : esc(fmtN(L.fixQty) + (L.fixUnit ? ' ' + L.fixUnit : ''))}</span><button data-x="plus" aria-label="עוד">+</button></div>
+        <button class="mbtn x" data-x="rm">הסרה</button></div>`; }).join('') : '<div class="empty-st" style="padding:18px 8px">עדיין אין מוצרים קבועים.</div>';
+      const sug = Object.entries(S.learn).filter(([k, L]) => !L.fix && L.bought >= 2).sort((a, b) => b[1].bought - a[1].bought).slice(0, 8);
+      sh.querySelector('#fxSug').innerHTML = sug.length ? `<div class="chips-title">קונים הרבה – נגיעה הופכת לקבוע</div><div class="chiprow">${sug.map(([k, L]) => `<button class="chip" data-s="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>` : '';
+      const all = sh.querySelector('#fxAll'); all.style.display = miss.length ? '' : 'none'; all.textContent = `להכניס לרשימה עכשיו (${miss.length})`;
+    };
+    const commit = () => { save(); renderAll(); draw(); };
+    const add = () => { const ps = parseText(inp.value).filter(p => norm(p.name)); if (!ps.length) return;
+      for (const p of ps) setFix(norm(p.name), true, p.qty ?? null, p.unit || ''); inp.value = ''; commit(); };
+    sh.querySelector('#fxAdd').onclick = add;
+    inp.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); add(); } };
+    sh.querySelector('#fxSug').onclick = e => { const b = e.target.closest('[data-s]'); if (b){ setFix(b.dataset.s, true); commit(); } };
+    sh.querySelector('#fxAll').onclick = () => { const n = seedFixed(); commit(); toast(`נכנסו לרשימה ${n} מוצרים`); };
+    sh.querySelector('#fxList').onclick = e => {
+      const b = e.target.closest('[data-x]'); if (!b) return; const k = b.closest('.fxrow').dataset.k, L = S.learn[k]; if (!L) return;
+      if (b.dataset.x === 'rm'){ setFix(L.name, false); commit(); toast(`"${L.name}" כבר לא קבוע. ברשימה הנוכחית הוא נשאר`); return; }
+      const step = L.fixUnit && /ק"?ג|קילו|ליטר/.test(L.fixUnit) ? 0.5 : 1, q = Math.round(((L.fixQty ?? 1) + (b.dataset.x === 'plus' ? step : -step)) * 100) / 100;
+      if (q <= 0) return;
+      L.fixQty = q === 1 && !L.fixUnit ? null : q;
+      const it = S.list.find(i => i.st === 'open' && key(i.name) === k); if (it){ it.qty = L.fixQty; it.unit = L.fixUnit || it.unit || ''; }
+      commit();
+    };
+    draw();
+  });
+}
+function fixSwitch(id, on){ return `<div class="set-row" style="border:0;padding:10px 0 4px"><div class="tx">מוצר קבוע<small>נכנס לבד לכל רשימת קניות</small></div><label class="sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label></div>`; }
 function askFresh(ids){
   const id = ids.shift(); const it = S.list.find(i => i.id === id);
   if (!it){ if (ids.length) askFresh(ids); return; }
@@ -1230,7 +1292,7 @@ function delItem(id){
   const undo = snapList();
   S.list = S.list.filter(i => i.id !== id);
   save(); renderAll();
-  toast(`"${it.name}" נמחק`, 'ביטול', undo);
+  toast(isFix(it.name) ? `"${it.name}" ירד מהקנייה הזאת, ויחזור ברשימה הבאה` : `"${it.name}" נמחק`, 'ביטול', undo);
 }
 
 /* ---------- רשימה – כרטיסים ---------- */
@@ -1297,9 +1359,9 @@ function openClear(){
       <button class="btn r" id="clAll">ניקוי כל הרשימה</button>
       ${bought ? '<button class="btn" id="clBought">ניקוי רק מה שסומן כנקנה</button>' : ''}
       <button class="btn" data-close>ביטול</button></div>`, sh => {
-    sh.querySelector('#clAll').onclick = async () => { await preSnap(); const u = snapList(); S.list = []; save(); closeModal(); renderAll(); toast('הרשימה נוקתה', 'ביטול', u); };
+    sh.querySelector('#clAll').onclick = async () => { await preSnap(); const u = snapList(); S.list = []; const nf = seedFixed(); save(); closeModal(); renderAll(); toast('הרשימה נוקתה' + (nf ? ` · ${nf} מוצרים קבועים נכנסו לרשימה החדשה` : ''), 'ביטול', u); };
     const b = sh.querySelector('#clBought');
-    if (b) b.onclick = () => { const u = snapList(); S.list = S.list.filter(i => i.st === 'open'); save(); closeModal(); renderAll(); toast('נוקו הפריטים שנקנו', 'ביטול', u); };
+    if (b) b.onclick = () => { const u = snapList(); S.list = S.list.filter(i => i.st === 'open'); seedFixed(); save(); closeModal(); renderAll(); toast('נוקו הפריטים שנקנו', 'ביטול', u); };
   });
 }
 function renderBanner(){
@@ -1340,7 +1402,7 @@ function renderList(){
       html += `<div class="rw" data-id="${it.id}"><div class="bg"><span class="b-del">מחיקה</span><span class="b-buy">קניתי</span></div>
         <div class="row ${it.st==='done'?'done':''}"><button class="chk" data-a="chk">${it.st==='done'?ICON_CHECK:''}</button>
         ${imgCache[k] ? `<img class="thumb" src="${imgCache[k]}" data-a="img">` : ''}
-        <div class="nm" data-a="edit"${it.by === 'w' ? ' style="color:#d6336c"' : it.by === 'h' ? ' style="color:#1f4f9a"' : ''}>${esc(it.name)}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); if (!pr || !pr.promo) return ''; const v = promoValue(pr.promo, pr.row); return `<small class="promo ${v.lvl}">${v.lvl === 'hot' ? 'מבצע משתלם: ' : 'מבצע היום: '}${esc(pr.promo[1])}${v.save > 0 ? ` · חוסכים ${money(v.save)}` : ''}${pr.applied ? ' (נכלל בסכום)' : ''}</small>`; })()}${(() => { if (it.st !== 'open' || it.noSug || S.settings.sugOff || !CAT || priceOf(it)) return ''; const sg = suggestFor(it.name); return sg.length ? `<span class="sug">התכוונתם ל<a data-a="sug" data-bc="${sg[0][0]}">${esc(sg[0][1])} ${money(sg[0][2])}</a>? <a data-a="pick" class="x">משהו אחר</a> <a data-a="nosug" class="x">לא צריך</a></span>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
+        <div class="nm" data-a="edit"${it.by === 'w' ? ' style="color:#d6336c"' : it.by === 'h' ? ' style="color:#1f4f9a"' : ''}>${esc(it.name)}${isFix(it.name) ? '<span class="fxt">קבוע</span>' : ''}${it.maybe ? '<span class="mb-tag">?</span>' : ''}${it.who ? `<small>אצל ${esc(it.who)}</small>` : ''}${(() => { if (it.st !== 'open') return ''; const pr = priceOf(it); if (!pr || !pr.promo) return ''; const v = promoValue(pr.promo, pr.row); return `<small class="promo ${v.lvl}">${v.lvl === 'hot' ? 'מבצע משתלם: ' : 'מבצע היום: '}${esc(pr.promo[1])}${v.save > 0 ? ` · חוסכים ${money(v.save)}` : ''}${pr.applied ? ' (נכלל בסכום)' : ''}</small>`; })()}${(() => { if (it.st !== 'open' || it.noSug || S.settings.sugOff || !CAT || priceOf(it)) return ''; const sg = suggestFor(it.name); return sg.length ? `<span class="sug">התכוונתם ל<a data-a="sug" data-bc="${sg[0][0]}">${esc(sg[0][1])} ${money(sg[0][2])}</a>? <a data-a="pick" class="x">משהו אחר</a> <a data-a="nosug" class="x">לא צריך</a></span>` : ''; })()}${(() => { const c = S.curStore && it.st === 'open' && cheaperElsewhere(it.name, S.curStore); return c ? `<small class="cheap">זול יותר ב${esc(c.store)}: ${money(c.p)} במקום ${money(c.cur)}</small>` : ''; })()}</div>
         <div class="ctl">${(() => { const pr = priceOf(it); return pr ? `<span class="prc" data-a="pick" style="font-size:13px;color:${pr.src === 'cat' ? '#1f5c42' : '#5b6b63'};font-weight:${pr.src === 'cat' ? 700 : 400};white-space:nowrap;margin-inline-start:6px;direction:ltr;cursor:pointer;display:inline-flex;align-items:center;gap:2px;padding:6px 4px;border-radius:8px;background:${pr.src === 'cat' ? '#eef6f1' : 'transparent'}">${pr.src === 'cat' ? '' : '~'}${money(lineCost(it, pr))}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="opacity:.75"><path d="M6 9l6 6 6-6"/></svg></span>` : (CAT ? `<span class="prc" data-a="pick" style="font-size:12.5px;color:#2f6fa3;white-space:nowrap;margin-inline-start:6px;cursor:pointer;text-decoration:underline">מחיר?</span>` : ''); })()}
         ${it.st === 'open' ? `<div class="stp"><button data-a="minus" aria-label="פחות">−</button><span data-a="edit">${it.qty == null ? 1 : esc(it.unit ? qtyLabel(it) : fmtN(it.qty))}</span><button data-a="plus" aria-label="עוד">+</button></div>` : `<button class="qty ${q?'':'empty'}" data-a="edit">${q ? esc(q) : 'כמות'}</button>`}<button class="mbx ${it.maybe ? 'on' : ''}" data-a="maybe" aria-label="לא בטוח">?</button>${S.settings.delBtn !== false ? `<button class="delx" data-a="del" aria-label="מחיקה">${ICON_TRASH}</button>` : ''}</div></div></div>`;
     }
@@ -1493,6 +1555,8 @@ function renderChips(){
       if (m.length) html += `<div class="chiprow">${m.map(L => `<button class="chip" data-ac="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
     }
   } else {
+    const nfx = fixedKeys().length;
+    html += `<button class="fixbar" id="fixOpen"><span>המוצרים הקבועים${nfx ? ` (${nfx})` : ''}</span><small>${nfx ? 'עריכה' : 'בחירת מוצרים שתמיד ברשימה'}</small></button>`;
     const dl = dueList(), due = dl.map(x => x.L);
     if (dl.length){
       const show = dl.slice(0, window._missAll ? 30 : 5);
@@ -1502,12 +1566,13 @@ function renderChips(){
         ${dl.length > 5 && !window._missAll ? '<button class="link-btn" id="missMore" style="margin-top:6px">עוד ' + (dl.length - 5) + '</button>' : ''}</div>`;
     }
     const fr = frequentItems().filter(L => !due.includes(L));
-    if (fr.length) html += `<div class="chips-title">המוצרים הקבועים שלך</div><div class="chiprow">${fr.map(L => `<button class="chip" data-add="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
+    if (fr.length) html += `<div class="chips-title">קונים הרבה</div><div class="chiprow">${fr.map(L => `<button class="chip" data-add="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
     else if (!Object.keys(S.learn).length) html += `<div class="chips-title">הוספה מהירה</div><div class="chiprow">${STARTER.map(n => `<button class="chip" data-add="${esc(n)}">${esc(n)}<span class="pl">+</span></button>`).join('')}</div>`;
   }
   box.innerHTML = html;
 }
 $('#chips').addEventListener('click', e => {
+  if (e.target.closest('#fixOpen')) return openFixed();
   if (e.target.closest('#missMore')){ window._missAll = true; renderChips(); return; }
   if (e.target.closest('#missAll')){ addItems(dueList().map(({L}) => ({name: L.name, qty: L.lastQty ?? null, unit: L.lastUnit || '', cat: L.cat})), {noAsk: true}); return; }
   const z = e.target.closest('[data-snz]');
@@ -1759,7 +1824,7 @@ function openFinish(){
   const open = S.list.filter(i => i.st === 'open').length;
   let receipt = null;
   modal(`<h3>סיום קנייה</h3>
-    <p>${items.length} פריטים ייכנסו לארכיון.${open ? ` ${open} פריטים שלא נקנו יישארו ברשימה.` : ''}</p>
+    <p>${items.length} פריטים ייכנסו לארכיון.${open ? ` ${open} פריטים שלא נקנו יישארו ברשימה.` : ''}${fixedKeys().length ? ' המוצרים הקבועים ייכנסו לבד לרשימה הבאה.' : ''}</p>
     <button class="btn y" id="fScan" style="width:100%">סריקת קבלה (ממלא הכול לבד)</button>
     <div id="fRcp" style="font-size:13.5px;color:#1f5c42;margin-top:6px"></div>
     <label class="f">כמה יצא בסך הכול? (₪)</label>
@@ -1827,6 +1892,7 @@ function finishTrip(total, store, date, receipt, pay){
   if (store && !S.stores.includes(store)) S.stores.unshift(store);
   S.stores = S.stores.slice(0, 15);
   S.list = S.list.filter(i => i.st === 'open');
+  seedFixed(); // רשימה חדשה – הקבועים נכנסים שוב
   save(); renderAll(); kisQueue(trip);
   // מסנכרנים מיד – כדי שהטלפון השני יראה שהקנייה הסתיימה גם אם סוגרים את האפליקציה מהר
   if (S.sync && S.sync.code){ try { trackChanges(); } catch(_) {} clearTimeout(syncT); setTimeout(() => syncNow(), 300); }
@@ -2447,6 +2513,7 @@ function openEdit(id){
     <datalist id="unitsDL">${['קילו','גרם','ליטר','חבילה','חבילות','בקבוק','בקבוקים','קרטון','מגש','שקית','קופסה','מארז','שישייה'].map(u => `<option value="${u}">`).join('')}</datalist>
     <label class="f">מי קונה? (לא חובה)</label>
     <input class="in" id="eWho" value="${esc(it.who||'')}" placeholder="למשל: דניאל">
+    ${fixSwitch('eFix', isFix(it.name))}
     <label class="f">מחלקה (המערכת תזכור את הבחירה)</label>
     <div class="catgrid" id="eCats">${CATS.map(c => `<button data-c="${c.id}" class="${c.id===cat?'on':''}"><span class="dot" style="background:${c.color}"></span>${c.name}</button>`).join('')}</div>
     ${(() => { const {list, approx} = pxForName(it.name), m = byChain(list), ks = Object.keys(m);
@@ -2481,6 +2548,8 @@ function openEdit(id){
       if (catChanged) S.catOv[k] = cat;
       it.cat = catChanged ? cat : (S.catOv[k] || (k !== k0 ? categorize(name) : it.cat));
       const L = S.learn[k]; if (L) L.cat = it.cat; else learnAdd(name, it.cat);
+      const fx = sh.querySelector('#eFix').checked;
+      if (fx !== isFix(name)) setFix(name, fx, fx ? it.qty : null, it.unit);
       save(); closeModal(); renderAll();
     };
   });
@@ -2837,7 +2906,7 @@ $('#archBody').addEventListener('click', e => {
 /* ---------- מאגר המוצרים שלי ---------- */
 let prodFilter = 'all', prodQuery = '';
 function allProducts(){
-  return Object.entries(S.learn).filter(([k, L]) => L.bought > 0 || L.added > 0 || (L.prices && L.prices.length)).map(([k, L]) => ({k, L, st: prodStatus(L), imp: impOf(L)}));
+  return Object.entries(S.learn).filter(([k, L]) => L.fix || L.bought > 0 || L.added > 0 || (L.prices && L.prices.length)).map(([k, L]) => ({k, L, st: prodStatus(L), imp: impOf(L)}));
 }
 function prodBarcodes(name){ const k = key(name); return Object.keys(S.bc).filter(b => key(S.bc[b]) === k); }
 function renderProducts(){
@@ -2846,10 +2915,11 @@ function renderProducts(){
   const q = key(prodQuery);
   let list = all.filter(p => !q || key(p.L.name).includes(q) || prodBarcodes(p.L.name).some(b => b.includes(q)));
   if (prodFilter === 'must') list = list.filter(p => p.imp === 'must');
+  if (prodFilter === 'fix') list = list.filter(p => p.L.fix);
   if (prodFilter === 'due') list = list.filter(p => p.st && p.st.lvl);
-  const counts = {all: all.length, must: all.filter(p => p.imp === 'must').length, due: all.filter(p => p.st && p.st.lvl).length};
+  const counts = {all: all.length, fix: all.filter(p => p.L.fix).length, must: all.filter(p => p.imp === 'must').length, due: all.filter(p => p.st && p.st.lvl).length};
   let html = `<p class="phint">לחיצה ארוכה על מוצר, או נגיעה ב־+, מוסיפה אותו לרשימת הקניות</p><input class="in" id="pSearch" placeholder="חיפוש לפי שם או ברקוד..." value="${esc(prodQuery)}" style="font-size:15px">
-    <div class="seg" id="pFil"><button data-f="all" class="${prodFilter === 'all' ? 'on' : ''}">הכול (${counts.all})</button><button data-f="must" class="${prodFilter === 'must' ? 'on' : ''}">חיוניים (${counts.must})</button><button data-f="due" class="${prodFilter === 'due' ? 'on' : ''}">חסר עכשיו (${counts.due})</button></div>`;
+    <div class="seg" id="pFil"><button data-f="all" class="${prodFilter === 'all' ? 'on' : ''}">הכול (${counts.all})</button><button data-f="fix" class="${prodFilter === 'fix' ? 'on' : ''}">קבועים (${counts.fix})</button><button data-f="must" class="${prodFilter === 'must' ? 'on' : ''}">חיוניים (${counts.must})</button><button data-f="due" class="${prodFilter === 'due' ? 'on' : ''}">חסר עכשיו (${counts.due})</button></div>`;
   for (const c of CATS){
     const its = list.filter(p => (p.L.cat || categorize(p.L.name)) === c.id).sort((a, b) => (b.L.bought - a.L.bought) || a.L.name.localeCompare(b.L.name, 'he'));
     if (!its.length) continue;
@@ -2862,11 +2932,11 @@ function renderProducts(){
       if (L.dates && L.dates.length) bits.push(`אחרון ${gdate(fromYmd(L.dates[L.dates.length-1])).slice(0,5)}`);
       if (lp) bits.push(money(lp.p) + (lp.s ? ' ב' + chainOf(lp.s) : ''));
       html += `<div class="prow" data-pk="${esc(k)}">${img ? `<img class="pthumb" src="${img}">` : ''}<div class="tx"><b>${esc(L.name)}</b><small>${esc(bits.join(' · ') || 'עוד לא נקנה')}</small></div>
-        ${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}${(() => { const o = S.list.find(i => i.st === 'open' && key(i.name) === k); return `<button class="padd${o ? ' in' : ''}" data-padd aria-label="${o ? 'כבר ברשימה' : 'הוספה לרשימה'}">${o ? ICON_CHECK : '+'}</button>`; })()}</div>`;
+        ${L.fix ? '<span class="ptag fx">קבוע</span>' : ''}${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}${(() => { const o = S.list.find(i => i.st === 'open' && key(i.name) === k); return `<button class="padd${o ? ' in' : ''}" data-padd aria-label="${o ? 'כבר ברשימה' : 'הוספה לרשימה'}">${o ? ICON_CHECK : '+'}</button>`; })()}</div>`;
     }
     html += `</div></div>`;
   }
-  if (!list.length) html += `<div class="empty-st">לא נמצאו מוצרים.</div>`;
+  if (!list.length) html += `<div class="empty-st">${prodFilter === 'fix' && !q ? 'עדיין אין מוצרים קבועים.<br>נוגעים במוצר, מדליקים "מוצר קבוע" ושומרים.' : 'לא נמצאו מוצרים.'}</div>`;
   box.innerHTML = html;
   const si = $('#pSearch'); si.oninput = () => { prodQuery = si.value; const pos = si.selectionStart; renderProducts(); const n = $('#pSearch'); n.focus(); n.setSelectionRange(pos, pos); };
   $('#pFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b){ prodFilter = b.dataset.f; renderProducts(); } };
@@ -2902,6 +2972,7 @@ function renameProduct(oldK, newName){
     T.dates = [...new Set([...(T.dates || []), ...(L.dates || [])])].sort().slice(-15);
     T.prices = [...(T.prices || []), ...(L.prices || [])].sort((a, b) => a.d < b.d ? -1 : 1).slice(-20);
     if (!T.imp && L.imp) T.imp = L.imp;
+    if (L.fix && !T.fix){ T.fix = true; T.fixQty = L.fixQty; T.fixUnit = L.fixUnit; }
   } else S.learn[nk] = Object.assign(L, {name: newName});
   delete S.learn[oldK];
   for (const b in S.bc) if (key(S.bc[b]) === oldK) S.bc[b] = newName;
@@ -2924,6 +2995,7 @@ function openProduct(k){
       ${st && statusText(st) ? `<br><b>${esc(statusText(st))}</b>` : ''}${L.lastQty != null ? `<br>כמות רגילה: ${fmtN(L.lastQty)} ${esc(L.lastUnit || '')}` : ''}
       ${bcs.length ? `<br><small style="color:#7a8a82">ברקוד: ${bcs.map(esc).join(', ')}</small>` : ''}</div>
     ${chains.length ? `<div class="pricehint"><b>מחירים לפי חנות</b>${chains.sort((a, b) => m[a].p - m[b].p).map((c, i) => `<div style="display:flex;justify-content:space-between;margin-top:4px"><span>${esc(c)}${i === 0 && chains.length > 1 ? ' <b style="color:#1b8a4c">· הכי זול</b>' : ''}</span><span>${money(m[c].p)} · ${gdate(fromYmd(m[c].d))}</span></div>`).join('')}</div>` : ''}
+    ${fixSwitch('ppFix', L.fix)}
     <label class="f">כמה המוצר חשוב בבית?</label>
     <div class="seg" id="ppImp"><button data-i="" class="${!impSel ? 'on' : ''}">אוטומטי (${IMP[impOf(Object.assign({}, L, {imp: ''}))]})</button><button data-i="must" class="${impSel === 'must' ? 'on' : ''}">חיוני</button><button data-i="normal" class="${impSel === 'normal' ? 'on' : ''}">רגיל</button><button data-i="rare" class="${impSel === 'rare' ? 'on' : ''}">לפעמים</button></div>
     <small style="color:#7a8a82;font-size:12.5px">מוצר חיוני – מזכירים עליו מוקדם יותר. "לפעמים" – מזכירים רק כשבטוח נגמר.</small>
@@ -2944,6 +3016,7 @@ function openProduct(k){
       if (nn && key(nn) !== k) kk = renameProduct(k, nn);
       const P = S.learn[kk];
       if (impSel) P.imp = impSel; else delete P.imp;
+      const fx = sh.querySelector('#ppFix').checked; if (fx !== !!P.fix) setFix(P.name, fx);
       if (cat !== (P.cat || categorize(P.name))){ P.cat = cat; S.catOv[kk] = cat; S.list.forEach(i => { if (key(i.name) === kk) i.cat = cat; }); }
       if (newImg) await setImg(kk, newImg);
       if (rmImg) await delImg(kk);
@@ -3800,15 +3873,15 @@ function clearHistory(){
       <label><input type="checkbox" id="chR"> הרשימה הנוכחית</label>
       <label><input type="checkbox" id="chM"> המזכר – לא לשכוח</label>
     </div>
-    <div class="tip" style="margin-top:10px">נשארים: אנשי הקשר, ההגדרות${synced() ? ' והחיבור לחשבון המשותף' : ''}.${synced() ? '<br><b>שימו לב:</b> הטלפון מחובר לחשבון משותף – הניקוי יחול גם על כל המכשירים המחוברים לחשבון.' : ''}<br>לפני הניקוי נשמר גיבוי פנימי, ואפשר לשחזר אותו מ"גיבוי אוטומטי".</div>
+    <div class="tip" style="margin-top:10px">נשארים: אנשי הקשר, המוצרים הקבועים, ההגדרות${synced() ? ' והחיבור לחשבון המשותף' : ''}.${synced() ? '<br><b>שימו לב:</b> הטלפון מחובר לחשבון משותף – הניקוי יחול גם על כל המכשירים המחוברים לחשבון.' : ''}<br>לפני הניקוי נשמר גיבוי פנימי, ואפשר לשחזר אותו מ"גיבוי אוטומטי".</div>
     <div class="btns"><button class="btn" data-close>ביטול</button><button class="btn" id="chGo" style="background:#c0392b;color:#fff">ניקוי</button></div>`, sh => {
     sh.querySelector('#chGo').onclick = async () => {
       const A = sh.querySelector('#chA').checked, L = sh.querySelector('#chL').checked, R = sh.querySelector('#chR').checked, M = sh.querySelector('#chM').checked;
       if (!A && !L && !R && !M) return toast('לא נבחר כלום');
       await preSnap();
       if (A){ for (const t of S.archive) try { delRcptImgs(t); } catch(_) {} S.archive = []; S.px = {}; }
-      if (L){ S.learn = {}; S.px = {}; }
-      if (R) S.list = [];
+      if (L){ const keep = {}; for (const k of fixedKeys()){ const o = S.learn[k]; keep[k] = {name: o.name, cat: o.cat, added: 0, bought: 0, dates: [], fix: true, fixQty: o.fixQty ?? null, fixUnit: o.fixUnit || ''}; } S.learn = keep; S.px = {}; }
+      if (R){ S.list = []; seedFixed(); }
       if (M) S.memo = [];
       try { rebuildPx(); } catch(_) {}
       save(); closeModal(); renderAll();
