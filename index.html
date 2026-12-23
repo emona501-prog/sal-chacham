@@ -136,6 +136,11 @@ label.f{display:block;font-size:13.5px;color:#5b6b63;margin:12px 0 5px;font-weig
 .pricehint{font-size:13px;color:#5b6b63;margin-top:10px;background:#f3f8f5;border-radius:10px;padding:8px 10px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom));background:#263238;color:#fff;padding:11px 15px;border-radius:12px;z-index:70;display:none;gap:14px;align-items:center;font-size:14.5px;max-width:92vw;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #toast.on{display:flex}
+#v-prod .prow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .4s}
+#v-prod .prow.hold{background:#e3f1e9}
+.padd{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:#e6f2ec;color:#2f7d5b;font-size:24px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;margin-inline-start:8px}
+.padd.in{background:#2f7d5b;color:#fff}
+.phint{margin:0 4px 8px;font-size:13.5px;color:#6b7d74}
 #toast button{background:none;border:0;color:#ffd166;font:inherit;font-weight:800;padding:0}
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:#fff;border-radius:16px;padding:12px 13px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
@@ -379,11 +384,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '6.2';
+const VERSION = '6.3';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'מוסיפים לרשימה ישר מלשונית "מוצרים": לחיצה ארוכה על מוצר, או נגיעה ב־+ שלידו',
   'קריאה מדויקת לקבלות ארוכות: הקבלה השלמה נשלחת למודל החזק של גוגל (אפשר לכבות בהגדרות)',
   'קבלה ארוכה: מצלמים בקטעים, גם לא מדויק – המערכת קוראת כל קטע לחוד ולא סופרת פעמיים מוצר שמופיע בשני צילומים',
   'שיפורים ותיקוני באגים',
@@ -2842,7 +2848,7 @@ function renderProducts(){
   if (prodFilter === 'must') list = list.filter(p => p.imp === 'must');
   if (prodFilter === 'due') list = list.filter(p => p.st && p.st.lvl);
   const counts = {all: all.length, must: all.filter(p => p.imp === 'must').length, due: all.filter(p => p.st && p.st.lvl).length};
-  let html = `<input class="in" id="pSearch" placeholder="חיפוש לפי שם או ברקוד..." value="${esc(prodQuery)}" style="font-size:15px">
+  let html = `<p class="phint">לחיצה ארוכה על מוצר, או נגיעה ב־+, מוסיפה אותו לרשימת הקניות</p><input class="in" id="pSearch" placeholder="חיפוש לפי שם או ברקוד..." value="${esc(prodQuery)}" style="font-size:15px">
     <div class="seg" id="pFil"><button data-f="all" class="${prodFilter === 'all' ? 'on' : ''}">הכול (${counts.all})</button><button data-f="must" class="${prodFilter === 'must' ? 'on' : ''}">חיוניים (${counts.must})</button><button data-f="due" class="${prodFilter === 'due' ? 'on' : ''}">חסר עכשיו (${counts.due})</button></div>`;
   for (const c of CATS){
     const its = list.filter(p => (p.L.cat || categorize(p.L.name)) === c.id).sort((a, b) => (b.L.bought - a.L.bought) || a.L.name.localeCompare(b.L.name, 'he'));
@@ -2856,7 +2862,7 @@ function renderProducts(){
       if (L.dates && L.dates.length) bits.push(`אחרון ${gdate(fromYmd(L.dates[L.dates.length-1])).slice(0,5)}`);
       if (lp) bits.push(money(lp.p) + (lp.s ? ' ב' + chainOf(lp.s) : ''));
       html += `<div class="prow" data-pk="${esc(k)}">${img ? `<img class="pthumb" src="${img}">` : ''}<div class="tx"><b>${esc(L.name)}</b><small>${esc(bits.join(' · ') || 'עוד לא נקנה')}</small></div>
-        ${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}</div>`;
+        ${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}${(() => { const o = S.list.find(i => i.st === 'open' && key(i.name) === k); return `<button class="padd${o ? ' in' : ''}" data-padd aria-label="${o ? 'כבר ברשימה' : 'הוספה לרשימה'}">${o ? ICON_CHECK : '+'}</button>`; })()}</div>`;
     }
     html += `</div></div>`;
   }
@@ -2864,8 +2870,29 @@ function renderProducts(){
   box.innerHTML = html;
   const si = $('#pSearch'); si.oninput = () => { prodQuery = si.value; const pos = si.selectionStart; renderProducts(); const n = $('#pSearch'); n.focus(); n.setSelectionRange(pos, pos); };
   $('#pFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b){ prodFilter = b.dataset.f; renderProducts(); } };
-  box.querySelectorAll('.prow').forEach(r => r.onclick = () => openProduct(r.dataset.pk));
+  box.querySelectorAll('.prow').forEach(r => r.onclick = e => e.target.closest('[data-padd]') ? prodToList(r.dataset.pk) : openProduct(r.dataset.pk));
 }
+// הוספה לרשימת הקניות ישר ממאגר המוצרים: כפתור + או לחיצה ארוכה
+function prodToList(k){
+  const L = S.learn[k]; if (!L) return;
+  addItems([{name: L.name, cat: L.cat}]);
+}
+(function prodLongPress(){
+  let tm = null, x = 0, y = 0, row = null, fired = false;
+  const stop = () => { clearTimeout(tm); tm = null; if (row) row.classList.remove('hold'); row = null; };
+  document.addEventListener('pointerdown', e => {
+    fired = false; stop();
+    const r = e.target.closest && e.target.closest('#v-prod .prow'); if (!r || e.button || e.target.closest('[data-padd]')) return;
+    row = r; x = e.clientX; y = e.clientY; r.classList.add('hold');
+    tm = setTimeout(() => { const k = r.dataset.pk; stop(); fired = true; try { navigator.vibrate && navigator.vibrate(35); } catch(_) {} prodToList(k); }, 500);
+  });
+  document.addEventListener('pointermove', e => { if (row && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { stop(); if (fired) setTimeout(() => { fired = false; }, 350); }));
+  document.addEventListener('scroll', stop, true);
+  // הלחיצה הארוכה כבר הוסיפה – לא לפתוח גם את כרטיס המוצר או לסגור חלון שנפתח מתחת לאצבע
+  document.addEventListener('click', e => { if (fired){ e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#v-prod .prow')) e.preventDefault(); });
+})();
 function renameProduct(oldK, newName){
   const nk = key(newName); if (!nk || nk === oldK) return oldK;
   const L = S.learn[oldK]; if (!L) return oldK;
