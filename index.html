@@ -391,11 +391,13 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '6.4';
+const VERSION = '6.5';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'בלשונית "מוצרים": נגיעה נוספת בסימון הירוק מורידה את המוצר מהרשימה',
+  'בסיום קנייה בוחרים מה לעשות עם מוצרים שלא סומנו: להוריד מהרשימה, להשאיר לקנייה הבאה, או לרשום שגם הם נקנו',
   'מוצרים קבועים: בוחרים מוצרים שתמיד צריך – והם נכנסים לבד לכל רשימת קניות חדשה. אפשר להוריד מוצר מקנייה אחת, והוא יחזור ברשימה הבאה',
   'מוסיפים לרשימה ישר מלשונית "מוצרים": לחיצה ארוכה על מוצר, או נגיעה ב־+ שלידו',
   'קריאה מדויקת לקבלות ארוכות: הקבלה השלמה נשלחת למודל החזק של גוגל (אפשר לכבות בהגדרות)',
@@ -1638,7 +1640,7 @@ $('#cartInfo').addEventListener('click', () => {
     });
   });
 });
-$('#finBtn').addEventListener('click', openFinish);
+$('#finBtn').addEventListener('click', () => openFinish());
 /* ---------- קטלוג מחירים יומי מהסופר (שקיפות מחירים) ---------- */
 let CAT = null; // {updated, stores, by: Map(barcode → [bc,name,rl,oa,w]), rows}
 async function loadCatalog(){
@@ -1818,13 +1820,20 @@ async function kisFlush(){
     }
   } catch(_) {} finally { kisBusy = false; }
 }
-function openFinish(){
+let finSeen = new Set(); // מה שהוצג בחלון הסיום – מוצר שהגיע בינתיים מהטלפון השני לא נמחק
+let finRest = 'drop'; // מה קורה בסיום קנייה למוצרים שלא סומנו: drop = יורדים, keep = נשארים, buy = גם נקנו
+function openFinish(again){
+  if (!again) finRest = 'drop';
+  finSeen = new Set(S.list.map(i => i.id));
   const items = cartItems();
   if (!items.length) return;
   const open = S.list.filter(i => i.st === 'open').length;
   let receipt = null;
   modal(`<h3>סיום קנייה</h3>
-    <p>${items.length} פריטים ייכנסו לארכיון.${open ? ` ${open} פריטים שלא נקנו יישארו ברשימה.` : ''}${fixedKeys().length ? ' המוצרים הקבועים ייכנסו לבד לרשימה הבאה.' : ''}</p>
+    <p>${items.length} פריטים ייכנסו לארכיון.${fixedKeys().length ? ' המוצרים הקבועים ייכנסו לבד לרשימה הבאה.' : ''}</p>
+    ${open ? `<label class="f">נשארו ${open === 1 ? 'מוצר אחד שלא סומן' : open + ' מוצרים שלא סומנו'} – מה לעשות?</label>
+    <small style="display:block;color:#5b6b63;line-height:1.5;margin-bottom:6px">${esc(S.list.filter(i => i.st === 'open').slice(0, 6).map(i => i.name).join(', '))}${open > 6 ? ` ועוד ${open - 6}` : ''}</small>
+    <div class="seg" id="fRest" style="margin:0 0 12px">${[['drop', 'להוריד'], ['keep', 'להשאיר'], ['buy', 'גם נקנו']].map(([v, t]) => `<button type="button" data-rest="${v}" class="${finRest === v ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
     <button class="btn y" id="fScan" style="width:100%">סריקת קבלה (ממלא הכול לבד)</button>
     <div id="fRcp" style="font-size:13.5px;color:#1f5c42;margin-top:6px"></div>
     <label class="f">כמה יצא בסך הכול? (₪)</label>
@@ -1836,6 +1845,7 @@ function openFinish(){
     <input class="in" id="fDate" type="date" value="${ymd(new Date())}">
     ${payPickHtml(payGuess(window._finRcpt))}
     <div class="btns"><button class="btn" data-close>עוד לא</button><button class="btn p" id="fSave">שמירה בארכיון</button></div>`, sh => {
+    const fr = sh.querySelector('#fRest'); if (fr) fr.onclick = e => { const b = e.target.closest('[data-rest]'); if (!b) return; finRest = b.dataset.rest; fr.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
     const getPay = payBind(sh, payGuess(window._finRcpt)); window._finGetPay = getPay;
     sh.querySelector('#fScan').onclick = () => scanReceipt(r => {
       receipt = r; window._finRcpt = r;
@@ -1852,7 +1862,7 @@ function openFinish(){
 function openFinishRestore(sh, r){
   // מוחזר אחרי סריקה – ממלאים את חלון הסיום מחדש
   const items = cartItems();
-  openFinish();
+  openFinish(true);
   const s2 = document.querySelector('#ov .sheet');
   if (!s2) return;
   if (r.total != null) s2.querySelector('#fTotal').value = r.total;
@@ -1876,7 +1886,8 @@ function matchReceipt(listItems, rItems){
   }
 }
 function finishTrip(total, store, date, receipt, pay){
-  const snap = JSON.stringify(S);
+  const snap = JSON.stringify(S), rest = finRest; finRest = 'drop';
+  if (rest === 'buy') S.list.forEach(i => { if (i.st === 'open' && finSeen.has(i.id)) i.st = 'done'; });
   const items = cartItems().map(i => ({name: i.name, qty: i.qty, unit: i.unit || '', cat: i.cat}));
   if (receipt) matchReceipt(items, receipt.items);
   const d = fromYmd(date);
@@ -1891,7 +1902,7 @@ function finishTrip(total, store, date, receipt, pay){
   if (receipt) applyReceiptLearning(receipt.items, date, store, false);
   if (store && !S.stores.includes(store)) S.stores.unshift(store);
   S.stores = S.stores.slice(0, 15);
-  S.list = S.list.filter(i => i.st === 'open');
+  S.list = S.list.filter(i => i.st === 'open' && (rest === 'keep' || !finSeen.has(i.id)));
   seedFixed(); // רשימה חדשה – הקבועים נכנסים שוב
   save(); renderAll(); kisQueue(trip);
   // מסנכרנים מיד – כדי שהטלפון השני יראה שהקנייה הסתיימה גם אם סוגרים את האפליקציה מהר
@@ -2283,7 +2294,7 @@ async function scanReceipt(done, fromFinish, mode){
   rcptMode = mode || (fromFinish ? 'finish' : 'arch');
   const init = rcptResume; rcptResume = null;
   const shots = await multiShot(init);
-  if (!shots.length){ if (fromFinish) openFinish(); return; }
+  if (!shots.length){ if (fromFinish) openFinish(true); return; }
   readShots(shots, done, fromFinish);
 }
 const SEG_NOTE = `שים לב: נשלחת תמונה אחת בלבד – קטע אחד מתוך קבלה ארוכה. ייתכן שאין בה כותרת, תאריך או "לתשלום", ושהשורה הראשונה או האחרונה חתוכה. החזר רק את השורות שרואים בקטע הזה (part=1). אל תנסה להתאים את סכום הקטע ל-total. אם בקטע מופיעה שורת "לתשלום" או "סכום עסקה" – החזר את הסכום שלה ב-total, ואם מופיע תאריך (למשל 16/12/26) – החזר אותו ב-date. אחרת total ו-date = null. כדי לחסוך זמן – החזר "lines" כמערך ריק [], רק את items.\n\n`;
@@ -2373,7 +2384,7 @@ async function readShots(shots, done, fromFinish){
     reviewReceipt(r, done, fromFinish);
   } catch(e) {
     clearInterval(rdTick); closeModal();
-    if (e.message === 'cancel'){ toast('הסריקה בוטלה – הצילומים שמורים, אפשר להמשיך אחר כך'); if (fromFinish) openFinish(); return; }
+    if (e.message === 'cancel'){ toast('הסריקה בוטלה – הצילומים שמורים, אפשר להמשיך אחר כך'); if (fromFinish) openFinish(true); return; }
     const quota = /quota|exceeded|resource.?exhausted|rate limit/i.test(e.message || ''), busy = !quota && /high demand|overloaded|unavailable|try again|rate/i.test(e.message || '');
     modal(`<h3>לא הצלחתי לקרוא את הקבלה</h3>
       <p>${quota ? 'נגמרה המכסה היומית של מפתח הג\'מיני החינמי (הרבה ניסיונות הלילה). היא מתחדשת מעצמה בתוך יממה – הצילומים שמורים, אפשר לנסות שוב מחר.' : e.message === 'timeout' ? 'הקריאה לקחה יותר מדי זמן (אולי האינטרנט איטי או שהטלפון נכבה באמצע). הצילומים שמורים – אפשר לנסות שוב.' : busy ? 'השרת של גוגל עמוס כרגע. זה זמני – אפשר לנסות שוב בעוד דקה, עם אותם צילומים.' : esc(e.message === 'nokey' ? '' : e.message || '')}</p>
@@ -2932,7 +2943,7 @@ function renderProducts(){
       if (L.dates && L.dates.length) bits.push(`אחרון ${gdate(fromYmd(L.dates[L.dates.length-1])).slice(0,5)}`);
       if (lp) bits.push(money(lp.p) + (lp.s ? ' ב' + chainOf(lp.s) : ''));
       html += `<div class="prow" data-pk="${esc(k)}">${img ? `<img class="pthumb" src="${img}">` : ''}<div class="tx"><b>${esc(L.name)}</b><small>${esc(bits.join(' · ') || 'עוד לא נקנה')}</small></div>
-        ${L.fix ? '<span class="ptag fx">קבוע</span>' : ''}${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}${(() => { const o = S.list.find(i => i.st === 'open' && key(i.name) === k); return `<button class="padd${o ? ' in' : ''}" data-padd aria-label="${o ? 'כבר ברשימה' : 'הוספה לרשימה'}">${o ? ICON_CHECK : '+'}</button>`; })()}</div>`;
+        ${L.fix ? '<span class="ptag fx">קבוע</span>' : ''}${st && st.lvl ? `<span class="ptag l${st.lvl}">${st.lvl === 3 ? 'נגמר?' : st.lvl === 2 ? 'עומד להיגמר' : 'בקרוב'}</span>` : imp === 'must' ? '<span class="ptag must">חיוני</span>' : ''}${(() => { const o = S.list.find(i => i.st === 'open' && key(i.name) === k); return `<button class="padd${o ? ' in' : ''}" data-padd aria-label="${o ? 'הורדה מהרשימה' : 'הוספה לרשימה'}">${o ? ICON_CHECK : '+'}</button>`; })()}</div>`;
     }
     html += `</div></div>`;
   }
@@ -2940,12 +2951,19 @@ function renderProducts(){
   box.innerHTML = html;
   const si = $('#pSearch'); si.oninput = () => { prodQuery = si.value; const pos = si.selectionStart; renderProducts(); const n = $('#pSearch'); n.focus(); n.setSelectionRange(pos, pos); };
   $('#pFil').onclick = e => { const b = e.target.closest('[data-f]'); if (b){ prodFilter = b.dataset.f; renderProducts(); } };
-  box.querySelectorAll('.prow').forEach(r => r.onclick = e => e.target.closest('[data-padd]') ? prodToList(r.dataset.pk) : openProduct(r.dataset.pk));
+  box.querySelectorAll('.prow').forEach(r => r.onclick = e => e.target.closest('[data-padd]') ? prodToggle(r.dataset.pk) : openProduct(r.dataset.pk));
 }
 // הוספה לרשימת הקניות ישר ממאגר המוצרים: כפתור + או לחיצה ארוכה
 function prodToList(k){
   const L = S.learn[k]; if (!L) return;
   addItems([{name: L.name, cat: L.cat}]);
+}
+// הכפתור ליד המוצר: + מוסיף, נגיעה בסימון הירוק מורידה מהרשימה
+function prodToggle(k){
+  const on = S.list.filter(i => i.st === 'open' && key(i.name) === k); if (!on.length) return prodToList(k);
+  const undo = snapList(), nm = on[0].name;
+  S.list = S.list.filter(i => !on.includes(i)); save(); renderAll();
+  toast(isFix(nm) ? `"${nm}" ירד מהקנייה הזאת, ויחזור ברשימה הבאה` : `"${nm}" ירד מהרשימה`, 'ביטול', undo);
 }
 (function prodLongPress(){
   let tm = null, x = 0, y = 0, row = null, fired = false;
