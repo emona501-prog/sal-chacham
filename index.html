@@ -342,7 +342,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
   <section class="view on" id="v-list">
     <div class="mrow" id="mrow"><button data-m="list" class="on">לרשימת הקניות</button><button data-m="memo">למזכר – לא לשכוח <span id="memoN"></span></button></div>
     <div class="composer">
-      <textarea id="inp" rows="1" placeholder="מה צריך לקנות?" enterkeyhint="done"></textarea>
+      <textarea id="inp" rows="1" placeholder="מוצר, מוצר, מוצר" enterkeyhint="done"></textarea>
       <button class="ibtn" id="camBtn" aria-label="צילום רשימה בכתב יד">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       </button>
@@ -391,11 +391,12 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '6.5';
+const VERSION = '6.6';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
 const WHATSNEW = [
+  'רק פסיק מפריד בין מוצרים: כל מה שכותבים בלי פסיק נכנס כמוצר אחד, גם אם יש בו כמה מילים',
   'בלשונית "מוצרים": נגיעה נוספת בסימון הירוק מורידה את המוצר מהרשימה',
   'בסיום קנייה בוחרים מה לעשות עם מוצרים שלא סומנו: להוריד מהרשימה, להשאיר לקנייה הבאה, או לרשום שגם הם נקנו',
   'מוצרים קבועים: בוחרים מוצרים שתמיד צריך – והם נכנסים לבד לכל רשימת קניות חדשה. אפשר להוריד מוצר מקנייה אחת, והוא יחזור ברשימה הבאה',
@@ -497,7 +498,7 @@ cool:`חלב|ממרח חצילים|סלט חצילים|גבינ|פרוטאין|�
 meat:`בשר|עוף|חזה|כרעיים|שניצל|פרגית|פרגיות|כנפיים|טחון|שריר|צלעות|אונטריב|פיקניה|כתף|צוואר|אסאדו|שייטל|פילה|סינטה|אנטריקוט|סטייק|צלי|כבד|לבבות|קורקבנים|הודו|שוקיים|נתחי|גולש|אוסובוקו|דג|דגים|סלמון|אמנון|דניס|לברק|בורי|מושט|נסיכת הנילוס|הליבוט|טונה טרייה|חזה עוף|בשר טחון|שניצל עוף|כרעיים עוף|כנפיים עוף|שוקיים עוף|עוף שלם|כבד עוף|פרגיות עוף|בשר בקר|בשר טלה|כבש|טלה|עגל`,
 meatFrozen:`פילה סלמון קפוא|סלמון קפוא|קובות|סיגרים|סיגר|פסטל|פסטלים|קבב|המבורגר|המבורגרים|נקניקיות|נקניקייה|נגיטס|קציצות|קציצות בשר|כופתאות בשר|פלמני|בורקס בשר|פשטידת בשר|אצבעות דגים|שניצלונים|כנאפה בשר|ממולאים`,
 frozen:`מלווח|מלוואח|מלאוח|גחנון|ג'חנון|ארטיק|שלגון|בצק|בצק עלים|בצק שמרים|פיצה|מלאווח|ג'חנון|בורקס|בורקסים|בורקס גבינה|בורקס תפוחי אדמה|שניצל תירס|שניצל טבעול|טבעול|ירקות קפואים|אפונה|שעועית ירוקה|צ'יפס קפוא|כופתאות|רביולי|לביבות|פתיתי קרח|קרח|תות קפוא|אדממה|תירס קפוא|קרמבו|פשטידה|קיש|סמבוסק|ג'חנון|לחוח|צ'יפס תנור`,
-breakfast:`קורנפלקס|דגני בוקר|דגנים|גרנולה|שיבולת|קוואקר|ריבה|ריבת|ממרח|נוטלה|חמאת בוטנים|פריכיות|כריות|פתיתי שוקולד|מוזלי|שוקולד למריחה|דבש`,
+breakfast:`קורנפלקס|דגני בוקר|דגנים|גרנולה|שיבולת|קוואקר|ריבה|ריבת|ממרח|נוטלה|חמאת בוטנים|פריכיות|פרכיות|פריכית|פרכית|פיטנס|כריות|פתיתי שוקולד|מוזלי|שוקולד למריחה|דבש`,
 dry:`אורז|פסטה|ספגטי|אטריות|קמח|סוכר|מלח|שמן|קטניות|עדשים|שעועית|גרגירי חומוס|חומוס יבש|פתיתים|קוסקוס|בורגול|קינואה|פירורי לחם|שמרים|אבקת אפייה|וניל|תבלין|תבלינים|פפריקה|כמון|כורכום|פלפל שחור|קפה|נס קפה|תה|קקאו|אבקת מרק|מרק|ציפורן|אגוז|שקדים|צימוקים|סולת|קורנפלור|חומץ|סודה לשתייה|שמן זית|שמן קנולה|שמן חמניות|סוכר חום|ממתיק|סוכרזית|ג'לי|אבקת|מקרוני|לזניה|פירורים|קשיו|פקאן|בוטנים|גרעיני|זרעי|פירות יבשים|שומשום|טחינה גולמית|מצות|קרקר`,
 cans:`שימור|טונה|רסק|רוטב|קטשופ|מיונז|חרדל|רוטב סויה|סויה|רוטב עגבניות|רסק עגבניות|חלב קוקוס|שעועית אפויה|סרדינים|אנשובי|ממרח עגבניות|ברביקיו|צ'ילי|טבסקו|רוטב פסטה|זיתים|חמוצים|מלפפון חמוץ|מלפפונים חמוצים|כבוש|כבושים|עמבה|תירס בקופסה|פטריות בקופסה`,
 snacks:`במבה|הפי היפו|היפו|קראנץ|פרר|ביסלי|חטיף|חטיפים|שוקולד|שוקולד חלב|שוקולד מריר|שוקולד לבן|עוגיות|וופל|ופלים|סוכרי|סוכריות|מסטיק|צ'יפס|דובונים|גרעינים|פופקורן|בייגלה|מרשמלו|חלבה|תפוצ'יפס|דוריטוס|אפרופו|פסק זמן|קליק|מקופלת|כיף כף|ממתק|ממתקים`,
@@ -722,92 +723,37 @@ function parseNum(tok){
   if (t.length > 2 && t[0]==='ו' && NUMW[t.slice(1)] !== undefined) return NUMW[t.slice(1)];
   return null;
 }
+// רק פסיק (או שורה חדשה) מפריד בין מוצרים. כל מה שנכתב בלי פסיק הוא מוצר אחד, גם אם יש בו כמה מילים.
 function parseText(text){
-  const out = [];
-  let txt = String(text||'')
-    .replace(/[•▪◦●·•\-–—]\s+/g, '\n')
+  return String(text || '')
+    .replace(/(^|\n)\s*[•▪◦●·\-–—]+\s*/g, '$1') // סימני רשימה בתחילת שורה, בטקסט שהודבק
     .replace(/\*/g, ' ')
-    .replace(/(^|\s)וגם(\s|$)/g, '\n')
-    .replace(/\.(?=\s|$)/g, '\n');
-  const segs = txt.split(/[\n,;،]+/).map(norm).filter(Boolean);
-  for (const seg of segs) out.push(...parseSeg(seg));
-  return joinPass(out.filter(i => i.name && i.name.length > 0));
-}
-// שתי מילים צמודות ששתיהן נראות כמוצר ("מלח לימון", "במבה ביסלי") – אם יש מוצר כזה במדף, לא מפצלים על דעת עצמנו
-const catPh = new Map();
-function catHasPhrase(ph){
-  if (!CAT || !CAT.rows) return false; ph = norm(ph); if (catPh.has(ph)) return catPh.get(ph);
-  const r = CAT.rows.some(x => (' ' + norm(String(x[1])) + ' ').includes(' ' + ph + ' ')); catPh.set(ph, r); return r;
-}
-function joinPass(items){
-  for (let i = 1; i < items.length; i++){
-    const it = items[i], a = items[i-1]; if (!it._adj || a.name.includes(' ') || it.name.includes(' ') || a.qty != null) continue;
-    const ph = a.name + ' ' + it.name; if ((S.splitOk || {})[key(ph)] || !catHasPhrase(ph)) continue;
-    if (knownWord(a.name) && knownWord(it.name)){ it._ask = 1; continue; } // שני מוצרים אפשריים – נשאל
-    a.name = ph; a.qty = it.qty; a.unit = it.unit; items.splice(i, 1); i--;
-  }
-  return items;
-}
-// "מלח לימון" – מוצר אחד או שניים? שואלים פעם אחת וזוכרים
-function askJoins(items, done){
-  const i = items.findIndex(x => x._ask); if (i < 1){ done(items); return; }
-  const a = items[i-1], b = items[i]; delete b._ask; const ph = a.name + ' ' + b.name;
-  modal(`<h3 style="text-align:center">"${esc(ph)}" – מוצר אחד או שניים?</h3>
-    <div class="btns" style="flex-direction:column;gap:10px;margin-top:12px"><button class="btn big p" id="jOne">מוצר אחד: ${esc(ph)}</button><button class="btn big" id="jTwo">שני מוצרים: ${esc(a.name)} · ${esc(b.name)}</button></div>
-    <p style="text-align:center;font-size:13.5px;color:#6a7a8c;margin:10px 0 0">נזכור את התשובה לפעם הבאה</p>`, sh => {
-    sh.querySelector('#jOne').onclick = () => { a.name = ph; a.qty = b.qty; a.unit = b.unit; items.splice(i, 1); closeModal(); setTimeout(() => askJoins(items, done), 120); };
-    sh.querySelector('#jTwo').onclick = () => { S.splitOk = S.splitOk || {}; S.splitOk[key(ph)] = 1; save(); closeModal(); setTimeout(() => askJoins(items, done), 120); };
-  });
+    .replace(/(^|\s)פסיק(?=\s|$)/g, ',') // כשאומרים "פסיק" בהקלטה
+    .replace(/\.(?=\s|$)/g, ' ')
+    .split(/[\n,،]+/).map(norm).filter(Boolean).map(parseSeg).filter(i => i && i.name);
 }
 function parseSeg(seg){
   const toks = seg.split(' ').filter(Boolean);
-  const items = [];
-  let pendQ = null, pendU = '', prev = null;
-  const numbersFirst = parseNum(toks[0]) !== null;
-  const learnedMulti = Object.keys(S.learn).filter(k => k.includes(' '));
-  const newItem = name => { const it = {name, qty: pendQ, unit: pendU}; pendQ = null; pendU = ''; items.push(it); prev = it; return it; };
-  // תיקון פיצולים של זיהוי דיבור: "טבעו על" ← "טבעול"
+  // תיקון פיצולים של זיהוי דיבור: "טבעו על" ← "טבעול" (גם כשהדיבור הוסיף אות שקטה בתחילת המילה השנייה)
   for (let i = 0; i < toks.length - 1; i++){
     if (knownWord(toks[i]) || MODS.has(key(toks[i])) || MULTI.has(key(toks[i] + ' ' + toks[i+1])) || parseNum(toks[i]) !== null) continue;
-    // "טבעו על" → "טבעול" (גם כשהדיבור הוסיף אות שקטה בתחילת המילה השנייה)
-    const cands = [toks[i] + toks[i+1], toks[i] + toks[i+1].replace(/^[עא]/, '')];
-    const j = cands.find(c => c.length >= 4 && knownWord(c) && !knownWord(toks[i+1]));
-    if (j){ toks.splice(i, 2, j); }
+    const j = [toks[i] + toks[i+1], toks[i] + toks[i+1].replace(/^[עא]/, '')].find(c => c.length >= 4 && knownWord(c) && !knownWord(toks[i+1]));
+    if (j) toks.splice(i, 2, j);
   }
-  for (let i = 0; i < toks.length; i++){
-    if (VOICE_FIX[toks[i]]) toks[i] = VOICE_FIX[toks[i]];
+  for (let i = 0; i < toks.length; i++) if (VOICE_FIX[toks[i]]) toks[i] = VOICE_FIX[toks[i]];
+  // כמות נקראת רק מההתחלה ("2 קילו עגבניות") או מהסוף ("עגבניות 2 קילו"). מספר באמצע הוא חלק מהשם
+  let qty = null, unit = '';
+  if (toks.length > 1 && parseNum(toks[0]) !== null){
+    qty = parseNum(toks.shift());
+    if (toks.length > 1 && toks[0] === 'וחצי'){ qty += 0.5; toks.shift(); }
+    if (toks.length > 1 && UNITS.has(toks[0])) unit = toks.shift();
+  } else {
+    const L = toks.length, u = L > 2 && UNITS.has(toks[L-1]) && parseNum(toks[L-2]) !== null;
+    if (u){ unit = toks.pop(); qty = parseNum(toks.pop()); } else if (L > 1 && parseNum(toks[L-1]) !== null) qty = parseNum(toks.pop());
   }
-  for (let i = 0; i < toks.length; i++){
-    let tok = toks[i];
-    const n = parseNum(tok);
-    if (n !== null){
-      let unit = '';
-      if (toks[i+1] && UNITS.has(toks[i+1])) { unit = toks[i+1]; i++; }
-      const last = items[items.length-1];
-      if (!numbersFirst && last && last.qty == null) { last.qty = n; last.unit = unit; prev = null; }
-      else { pendQ = n; pendU = unit; prev = null; }
-      continue;
-    }
-    if (tok.length > 2 && tok[0]==='ו' && tok[1]!=='ו' && (knownWord(tok.slice(1)) || MODS.has(tok.slice(1)))) tok = tok.slice(1);
-    let matched = false;
-    for (let L = 4; L >= 2; L--){
-      if (i + L > toks.length) continue;
-      const raw = toks.slice(i, i+L).join(' ').replace(/^ו(?=.)/,'');
-      const ph = key(raw);
-      if (MULTI.has(ph) || learnedMulti.includes(ph)) { newItem(raw); i += L - 1; matched = true; break; }
-    }
-    if (matched) continue;
-    const kt = key(tok);
-    if (prev && pendQ === null && MODS.has(kt)) { prev.name += ' ' + tok; continue; }
-    // מילה ראשית (שמן, מיץ, שניצל...) מצטרפת למילה הבאה רק אם זה צירוף מוכר או מילה שאינה מוצר בפני עצמו
-    if (prev && pendQ === null && prev.name.split(' ').length === 1 && HEADS.has(key(prev.name)) && kt !== key(prev.name) &&
-        (MULTI.has(key(prev.name + ' ' + tok)) || !knownWord(tok))) { prev.name += ' ' + tok; continue; }
-    if (knownWord(tok)) { const adj = prev && pendQ === null && prev.qty == null; const it = newItem(tok); if (adj) it._adj = 1; continue; }
-    if (prev && pendQ === null) { prev.name += ' ' + tok; continue; }
-    newItem(tok);
-  }
-  if (pendQ !== null && items.length && items[items.length-1].qty == null){ items[items.length-1].qty = pendQ; items[items.length-1].unit = pendU; }
-  return items;
+  if (!toks.length || (toks.length === 1 && parseNum(toks[0]) !== null)) return null;
+  if (/^ו[^ו]./.test(toks[0]) && !knownWord(toks[0]) && knownWord(toks[0].slice(1))) toks[0] = toks[0].slice(1);
+  return {name: toks.join(' '), qty, unit};
 }
 
 /* ---------- למידה ---------- */
@@ -1261,12 +1207,10 @@ function addFromInput(){
   }
   const parsed0 = parseText(inp.value);
   if (!parsed0.length) { inp.focus(); return; }
-  if (parsed0.some(x => x._ask)){ const v = inp.value; inp.value = ''; autoGrow(); updatePreview(); askJoins(parsed0, p => { inp.value = v; addParsed(p); }); return; }
   addParsed(parsed0);
 }
 function addParsed(parsed){
   const inp = $('#inp');
-  parsed.forEach(x => { delete x._adj; delete x._ask; });
   const wasEmpty = !S.list.some(i => i.st === 'open');
   if (memoMode) addMemo(parsed); else addItems(parsed);
   inp.value = ''; autoGrow(); updatePreview();
@@ -1551,7 +1495,7 @@ function renderChips(){
   const box = $('#chips'), v = norm($('#inp').value);
   let html = '';
   if (v){
-    const last = key(v.split(/[\s,]+/).pop() || '');
+    const last = key($('#inp').value.split(/[,\n]+/).pop() || ''); // המוצר שנכתב עכשיו, על כל המילים שבו
     if (last.length >= 2){
       const m = Object.values(S.learn).filter(L => key(L.name).startsWith(last) || key(L.name).includes(' '+last)).sort((a,b) => b.bought - a.bought).slice(0, 8);
       if (m.length) html += `<div class="chiprow">${m.map(L => `<button class="chip" data-ac="${esc(L.name)}">${esc(L.name)}<span class="pl">+</span></button>`).join('')}</div>`;
@@ -1587,7 +1531,7 @@ $('#chips').addEventListener('click', e => {
     addItems([{name: b.dataset.add, qty: null, unit: '', cat: L && L.cat}]);
   } else if (b.dataset.ac !== undefined){
     const inp = $('#inp');
-    inp.value = inp.value.replace(/[^\s,]*$/, '').trim();
+    inp.value = inp.value.replace(/[^,\n]*$/, '').trim();
     const L = S.learn[key(b.dataset.ac)];
     if (norm(inp.value)) addItems(parseText(inp.value), {noAsk: false});
     addItems([{name: b.dataset.ac, qty: null, unit: '', cat: L && L.cat}]);
