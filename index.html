@@ -391,7 +391,7 @@ body.memo .composer{box-shadow:0 0 0 2px #efb45c,0 2px 10px rgba(0,0,0,.07)}
 
 <script>
 /* ============ סל חכם – חי אפליקציות ============ */
-const VERSION = '6.6';
+const VERSION = '6.7';
 const LS = 'chai_sal_chacham_v1';
 const WA = '972546137202';
 const APP_URL = 'https://emona501-prog.github.io/sal-chacham/';
@@ -1331,7 +1331,7 @@ function renderList(){
   if (!vis.length){
     box.innerHTML = S.list.length ? `<div class="empty-st">כל הפריטים בעגלה.<br>אפשר ללחוץ <b>סיום קנייה</b> ולרשום כמה יצא.</div>` :
     `<div class="empty-st">הרשימה ריקה.<br>
-      אפשר לכתוב הכול ביחד בלי סדר, למשל:<br><b>5 עגבניות 6 מלפפונים חלב ביצים קורנפלקס סנו</b><br>
+      כותבים הכול ביחד, עם פסיק בין מוצר למוצר:<br><b>5 עגבניות, 6 מלפפונים, פרכיות תירס, חלב</b><br>
       והמערכת תמיין לבד לפי מחלקות.<br>להוספה בקול לוחצים על המיקרופון.</div>`;
     return;
   }
